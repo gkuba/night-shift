@@ -759,16 +759,14 @@ def snapshot(board, project, taken, threads):
     # A thread seen before keeps its name and history; desks follow the list.
     before = {a["id"]: a for a in studio["agents"] if a["session"] == session}
     studio["agents"] = [a for a in studio["agents"] if a["session"] != session]
-    used = {a["name"] for a in studio["agents"]} | {a["name"] for a in before.values()}
+    held = {"id": studio["id"], "agents": studio["agents"] + list(before.values())}  # nobody's name is dealt twice
     for item in threads:
         agent = before.pop(item["key"], None)
         if agent and not any(a["name"] == agent["name"] for a in studio["agents"]):
             studio["agents"].append(agent)
         else:
-            held = {"id": studio["id"], "agents": [{"name": n} for n in used]}
             agent = board.add(held, session, "", "", item["key"])
             studio["agents"].append(agent)
-            used.add(agent["name"])
         # An answer given on the page counts until the thread reports again.
         answered = item["ask"] and agent.get("answered") == item["time"]
         if not answered:
