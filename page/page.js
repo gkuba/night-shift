@@ -518,7 +518,7 @@ function settings() {
   const same = f.full === saved.full && (!f.full || f.repo === saved.repo && f.names === saved.names), off = f.busy ? " disabled" : "";
   const copy = copyBox;
   const away = (url, text) => `<a href="${url}" target="_blank" rel="noopener">${text}</a>`;
-  put("theme", `<header><h1>Settings</h1><p>Choose what Night Shift shows, and whether anything leaves this computer.</p></header>${setupList(f)}${startupBox(f)}<section class="prefs"><h2>Where agents report</h2>
+  put("theme", `<header><h1>Settings</h1><p>Choose what Night Shift shows, and whether anything leaves this computer.</p></header>${setupList(f)}${startupBox(f)}${reloadBox()}<section class="prefs"><h2>Where agents report</h2>
   <div class="modes" role="radiogroup" aria-label="Where agents report"><button role="radio" data-mode="local" aria-checked="${!f.full}"${off}><strong>Only this computer</strong><span>Shows the chats that run here. Nothing is uploaded. In chat, use a thread's title to talk about it.</span></button>
   <button role="radio" data-mode="full" aria-checked="${f.full}"${off}><strong>Full sync</strong><span>Also shows threads from Projects on claude.ai. They report through a repository of yours, a private folder on GitHub.</span></button></div>
   ${f.full ? `${saved.full ? "" : `<ol class="todo"><li>${away("https://github.com/new?name=night-shift-status&visibility=private", "Create a repository on GitHub")}. Choose <b>Private</b> and turn on <b>Add README</b>, then press Create repository.</li><li>On its page, press the green <b>Code</b> button and copy the address shown there.</li><li>Paste the address here and press Save.</li></ol>`}
@@ -613,6 +613,7 @@ document.addEventListener("click", e => {
   else if (d.mode) { form.full = d.mode === "full"; form.error = ""; draw(); if (form.full) $("repo").focus(); }
   else if (b.id === "saveSettings") saveSettings();
   else if (b.id === "setStartup") toggleStartup();
+  else if (b.id === "setReload") setReload({ on: !auto.on });
   else if (b.id === "checkSign" || b.id === "checkSetup") { form.asked = b.id === "checkSign"; checkSign(); }
   else if (d.copy) navigator.clipboard.writeText($(d.copy).textContent).then(() => { form.copied = d.copy; draw(); }, () => getSelection().selectAllChildren($(d.copy)));
   else if (b.id === "closeChoice") $("choose").close();
@@ -652,12 +653,38 @@ $("theme").addEventListener("input", e => {
   if (e.target.id === "repo") form.repo = e.target.value; else if (e.target.id === "shareNames") form.names = e.target.checked; else return;
   form.error = ""; const at = e.target.selectionStart, id = e.target.id; draw(); const now = $(id); if (now && now !== e.target) { now.focus(); if (id === "repo") now.setSelectionRange(at, at); }
 });
+$("theme").addEventListener("change", e => {
+  if (e.target.id === "reloadEvery") setReload(e.target.value ? { every: +e.target.value, custom: false } : { custom: true });
+  else if (e.target.id === "reloadMinutes") { e.target.value = Math.min(1440, Math.max(1, Math.round(+e.target.value) || 1)); setReload({ every: +e.target.value }); }
+});
 $("feed").addEventListener("wheel", () => { stick = false; }, { passive: true });
 document.addEventListener("keydown", e => { if (e.key !== "Escape" || $("big").open || $("choose").open) return; if (!$("list").hidden) { list(0); $("need").focus(); } else if (innerWidth <= 1250) $("side").classList.remove("open"); });
 function from() { const [h, v] = location.hash.slice(1).split("/"); let id = "all"; try { id = decodeURIComponent(h) || "all"; } catch {} if (!P[id]) id = "all"; return [id, id !== "all" && v === "office" ? v : "chat"]; }
 addEventListener("hashchange", () => { if (location.hash === "#/theme") { if (!themed) openTheme(); return; } if (location.hash === "#/settings") { if (!setting) openSettings(); return; } const [p, v] = from(); if (themed || setting || p !== proj || v !== view) { view = v; go(p); } });
 
 /* data.js calls this; loading it as a script works from a plain file, with no server. */
+/* After an update the board has a newer page than the one that is open. As often as chosen in Settings, the page
+   looks for that and reloads itself, but not while that would lose something: typed text, an open panel or window,
+   or a setting not yet saved. Then it waits until that is closed. Once per version, so that it can't loop. */
+const VERSION = "@VERSION@", PRESETS = [1, 5, 30, 60];   /* minutes */
+let auto = { on: true, every: 1, custom: false }; try { auto = { ...auto, ...JSON.parse(localStorage.getItem("night-shift-reload")) }; } catch {}
+let checked = Date.now();
+function renew() {
+  if (!auto.on || Date.now() - checked < auto.every * 6e4) return;
+  if (!data.page || data.page === VERSION) { checked = Date.now(); return; }
+  if (sel || who || q || reply || more || !$("list").hidden || document.querySelector("dialog[open]") || $("side").classList.contains("open")) return;
+  if (document.activeElement?.matches("input, textarea, select") || setting && form && (form.busy || form.starting || form.full !== !!data.repo || form.full && form.repo !== data.repo)) return;
+  try {
+    if (sessionStorage.getItem("night-shift-page") === data.page) return;
+    sessionStorage.setItem("night-shift-page", data.page);
+  } catch { return; }
+  location.reload();
+}
+function reloadBox() {
+  const custom = auto.custom || !PRESETS.includes(auto.every);
+  return `<section class="prefs"><h2>Refresh after updates</h2><div class="timed"><button class="chan game" id="setReload" role="switch" aria-checked="${auto.on}" aria-label="Refresh after updates"><span class="knob"></span><b>${auto.on ? "On" : "Off"}</b></button>${auto.on ? `<label>Check every <select id="reloadEvery">${PRESETS.map(m => `<option value="${m}"${!custom && m === auto.every ? " selected" : ""}>${m === 60 ? "hour" : m === 1 ? "minute" : m + " minutes"}</option>`).join("")}<option value=""${custom ? " selected" : ""}>custom time</option></select></label>${custom ? `<label><input id="reloadMinutes" type="number" min="1" max="1440" step="1" value="${auto.every}"> minutes</label>` : ""}` : ""}</div></section>`;
+}
+const setReload = change => { Object.assign(auto, change); checked = Date.now(); store("night-shift-reload", auto); draw(); };
 window.nightShiftData = fresh => {
   const text = JSON.stringify(fresh);
   if (text === raw || !looks) return;
@@ -672,6 +699,7 @@ function refresh() {
   (beats++ % 10 ? ["data.js"] : ["themes.js", "link.js", "data.js"]).forEach(load);
   /* "5 min ago" and quiet agents change without any news. */
   if (loaded && beats % 20 === 0) { read(); draw(); }
+  if (loaded) renew();
 }
 refresh(); setInterval(refresh, 1000);
 }

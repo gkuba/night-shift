@@ -28,6 +28,10 @@ Click an agent, then the pencil beside its name, and pick another character. It 
 
 Characters earn jobs, hours, finished posts, five skills and a level from their work. **Studio game** in the sidebar, off to begin with, adds moods, badges and a roster that ranks everyone. Stats stay when old tasks leave the board.
 
+## Updates
+
+An open board reloads itself after an update, once you have nothing open or half typed. Under **Settings**, **Refresh after updates** turns that off or sets how often it looks.
+
 ## Themes
 
 A theme changes how all characters and studios look. See [Make a theme](Make-a-theme.md).

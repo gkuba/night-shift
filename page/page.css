@@ -329,3 +329,4 @@ nav .chans{flex-direction:row;padding:.3rem .6rem .6rem}.chans .chan{max-width:1
 .tasked{margin:.2rem 0 .8rem;font-size:.95rem}.kinds{display:flex;flex-wrap:wrap;gap:.6rem}
 .name p{flex-wrap:wrap}
 .prefs .chan.game{width:auto}.prefs .chan.game .knob{margin:0}
+.timed{display:flex;flex-wrap:wrap;align-items:center;gap:1.2rem}.timed select,.timed input{min-height:40px;margin:0 .4rem;padding:0 .7rem;border-radius:8px;border:1px solid #ffffff33;background:#0f0a1d;color:var(--ink);font:inherit}.timed input{width:6rem}

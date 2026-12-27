@@ -3,6 +3,7 @@
 
 The result is one file that opens without a server. Change the files here, never the result."""
 import base64
+import hashlib
 import sys
 from pathlib import Path
 
@@ -29,5 +30,7 @@ for mark, value in (
         ("CSS", text("page.css")), ("LAYOUT", text("layout.json").strip()), ("PEOPLE", " ".join(themes.PEOPLE)),
         ("JS", text("page.js")), ("SKY", data("skyline.webp", "image/webp")), ("ICON", data("icon.png", "image/png"))):
     page = page.replace(f"@{mark}@", value)
+# The page compares this with what the board says, and reloads itself when a newer page is there.
+page = page.replace("@VERSION@", hashlib.sha256(page.encode()).hexdigest()[:12])
 OUT.write_text(page, encoding="utf-8")
 print(f"{OUT} ({len(page) // 1024} KB)")

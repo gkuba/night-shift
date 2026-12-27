@@ -171,6 +171,9 @@ class Board:
                 keep = sorted(latest, key=latest.get)[-KEEP_CHATS:]
                 studio["agents"] = [a for a in studio["agents"] if a["session"] in keep]
         self.data["studios"] = [s for s in self.data["studios"] if s["agents"]]
+        # An open page that is older than this one reloads itself.
+        version = re.search(r'const VERSION = "([0-9a-f]{12})"', TEMPLATE.read_text(encoding="utf-8"))
+        self.data["page"] = version[1] if version else ""
         tmp = self.file.with_suffix(".tmp")
         # ASCII output keeps the file valid as a script whatever the text contains.
         tmp.write_text(PREFIX + json.dumps(self.data, separators=(",", ":")) + SUFFIX, encoding="utf-8")
