@@ -5,10 +5,10 @@ change of character on a job, only what happens from then on counts for the new 
 drops old threads, so the ledger remembers for itself what it has counted."""
 import hashlib
 import json
-import os
 import re
 from datetime import datetime, timedelta, timezone
 
+import system
 import themes
 
 KINDS = ("coding", "testing", "art", "research", "writing")
@@ -40,7 +40,7 @@ def load(home):
 def store(home, ledger):
     tmp = home / "stats.tmp"
     tmp.write_text(json.dumps(ledger, separators=(",", ":")), encoding="utf-8")
-    os.replace(tmp, home / "stats.json")
+    system.replace(tmp, home / "stats.json")
 
 
 def character(name):

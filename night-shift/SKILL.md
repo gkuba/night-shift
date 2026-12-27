@@ -8,7 +8,8 @@ description: Night Shift is a board with a page and a studio per project, where 
 Hooks already put this chat's lead and every subagent at a desk, name them, and post their final result.
 This skill adds what hooks can't: progress along the way, screenshots and files.
 
-Run the script next to this file. Below, `nightshift` means `python3 <this skill's folder>/nightshift.py`.
+Run the script next to this file. Below, `nightshift` means `python3 <this skill's folder>/nightshift.py`, on Windows
+`py -3 <this skill's folder>/nightshift.py` (or `python`, if there is no `py`).
 
     nightshift open                     show the page (run it once, only when the user wants to see it)
     nightshift status                   who is who in this studio

@@ -17,11 +17,11 @@
   nightshift.py names once|on|off          share the names of cloud threads with their chats, in names.json
   nightshift.py stats                      what each character has earned
   nightshift.py hook                       record a hook event read from stdin
+  nightshift.py autostart on|off           Windows: keep watching from every sign-in on
 
 WHO is a name or a role. Everything is stored in ~/.local/share/night-shift.
 """
 import argparse
-import fcntl
 import hashlib
 import json
 import os
@@ -40,6 +40,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import stats
+import system
 import themes
 
 HOME = Path(os.environ.get("NIGHTSHIFT_HOME") or Path.home() / ".local/share/night-shift")
@@ -108,14 +109,14 @@ class Board:
 
     def __enter__(self):
         HOME.mkdir(parents=True, exist_ok=True, mode=0o700)
-        self.lock = open(HOME / ".lock", "w")
-        fcntl.flock(self.lock, fcntl.LOCK_EX)
+        self.lock = open(HOME / ".lock", "a+")
+        system.lock(self.lock)
         return self.read()
 
     def read(self):
         self.file = HOME / "data.js"
         if self.file.exists():
-            self.data = json.loads(self.file.read_text()[len(PREFIX):-len(SUFFIX)])
+            self.data = json.loads(system.read_text(self.file)[len(PREFIX):-len(SUFFIX)])
         else:
             self.data = {"updated": None, "studios": []}
         # Names from before the painted characters: each one becomes a character, and still answers to the old name.
@@ -140,6 +141,7 @@ class Board:
         return self
 
     def __exit__(self, *exc):
+        system.unlock(self.lock)
         self.lock.close()
 
     def count(self):
@@ -171,8 +173,8 @@ class Board:
         self.data["studios"] = [s for s in self.data["studios"] if s["agents"]]
         tmp = self.file.with_suffix(".tmp")
         # ASCII output keeps the file valid as a script whatever the text contains.
-        tmp.write_text(PREFIX + json.dumps(self.data, separators=(",", ":")) + SUFFIX)
-        os.replace(tmp, self.file)
+        tmp.write_text(PREFIX + json.dumps(self.data, separators=(",", ":")) + SUFFIX, encoding="utf-8")
+        system.replace(tmp, self.file)
         self.page()
 
     def page(self):
@@ -208,7 +210,7 @@ class Board:
         fresh = {"key": key, "active": active if active in found else themes.DEFAULT, "themes": found}
         tmp = file.with_suffix(".tmp")
         tmp.write_text(THEMES_PREFIX + json.dumps(fresh, separators=(",", ":")) + SUFFIX, encoding="ascii")
-        os.replace(tmp, file)
+        system.replace(tmp, file)
 
     def studio(self, name, kind):
         for s in self.data["studios"]:
@@ -327,7 +329,7 @@ def locate(cwd):
         return cwd.relative_to(PROJECTS).parts[0], "project"
     try:
         out = subprocess.run(["git", "rev-parse", "--path-format=absolute", "--git-common-dir"],
-                             cwd=cwd, capture_output=True, text=True, timeout=5)
+                             cwd=cwd, capture_output=True, encoding="utf-8", errors="replace", timeout=5, **system.QUIET)
         top = Path(out.stdout.strip()).parent if out.returncode == 0 else None
     except (OSError, subprocess.TimeoutExpired):
         top = None
@@ -411,7 +413,7 @@ def post(agent, status, text, images=(), files=()):
 def chat_title(session):
     for file in SESSIONS.glob("*.json"):
         try:
-            data = json.loads(file.read_text())
+            data = json.loads(system.read_text(file))
         except (OSError, ValueError):
             continue
         if data.get("sessionId") == session:
@@ -429,7 +431,7 @@ def described(event):
             / f'agent-{event["agent_id"]}.meta.json')
     for _ in range(10):
         try:
-            return json.loads(meta.read_text()).get("description")
+            return json.loads(system.read_text(meta)).get("description")
         except (OSError, ValueError):
             time.sleep(0.1)
     return None
@@ -457,11 +459,11 @@ def group_names(value):
 def sidebar(event):
     """Follow the sidebar: filing a chat in a group moves it to that studio."""
     known = HOME / "groups.json"
-    groups = json.loads(known.read_text()) if known.exists() else {}
+    groups = json.loads(system.read_text(known)) if known.exists() else {}
     tool, given = event.get("tool_name", ""), event.get("tool_input") or {}
     if tool.endswith(("list_groups", "list_sections")):
         HOME.mkdir(parents=True, exist_ok=True, mode=0o700)
-        known.write_text(json.dumps({**groups, **group_names(event.get("tool_response"))}))
+        known.write_text(json.dumps({**groups, **group_names(event.get("tool_response"))}), encoding="utf-8")
     elif tool.endswith("move_sessions"):
         me = {"self", os.environ.get("CLAUDE_CODE_HOST_SESSION_ID")}
         name = groups.get(given.get("section_id") or given.get("group_id"))
@@ -508,13 +510,18 @@ def project_of(tool, given):
     if tool in ("Edit", "Write", "NotebookEdit"):
         text = str(given.get("file_path") or given.get("notebook_path") or "")
     elif tool in ("Bash", "PowerShell"):
-        text = str(given.get("command") or "").replace("\\ ", " ").replace("~/", f"{Path.home()}/").replace("$HOME/", f"{Path.home()}/")
+        home = f"{Path.home().as_posix()}/"
+        text = str(given.get("command") or "").replace("\\ ", " ").replace("~/", home).replace("$HOME/", home)
     else:
         return None
-    if str(PROJECTS) + "/" not in text or not PROJECTS.is_dir():
+    projects, flags = PROJECTS.as_posix(), 0
+    if system.WINDOWS:
+        # C:\Users\..., C:/Users/... and Git Bash's /c/Users/... are one folder, in any case of letters.
+        text, flags = re.sub(r"(?<![\w/])/([a-zA-Z])/", r"\1:/", text.replace("\\", "/")), re.I
+    if not PROJECTS.is_dir():
         return None
     folders = sorted((f.name for f in PROJECTS.iterdir() if f.is_dir()), key=len, reverse=True)
-    return next((f for f in folders if re.search(re.escape(f"{PROJECTS}/{f}") + r"(?![\w.-])", text)), None)
+    return next((f for f in folders if re.search(re.escape(f"{projects}/{f}") + r"(?![\w.-])", text, flags)), None)
 
 
 def mine(board, event):
@@ -718,7 +725,7 @@ def thread(given, time, key=None):
 def read_snapshot(source):
     """(project, time, threads) from a JSON file, or stdin for "-"."""
     try:
-        given = json.loads(sys.stdin.read() if source == "-" else Path(source).read_text())
+        given = json.loads(sys.stdin.read() if source == "-" else system.read_text(source))
         project, taken = clean(given["project"], 60), stamp(given.get("time"))
         threads = [thread(t, taken) for t in given["threads"]]
     except (OSError, ValueError, KeyError, TypeError, AttributeError) as error:
@@ -784,10 +791,14 @@ def repository():
 
 
 def git(*args, feed=None, **more):
-    env = {**os.environ, "GIT_TERMINAL_PROMPT": "0",
-           "GIT_SSH_COMMAND": "ssh -o BatchMode=yes -o ConnectTimeout=10", **more}
-    return subprocess.run(["git", "--git-dir", str(HOME / "status.git"), *args], env=env, input=feed,
-                          capture_output=True, timeout=60, check=True).stdout
+    return subprocess.run(["git", "--git-dir", str(HOME / "status.git"), *args], env={**git_env(), **more}, input=feed,
+                          capture_output=True, timeout=60, check=True, **system.QUIET).stdout
+
+
+def git_env():
+    """Git in the background must never stop to ask for a password."""
+    return {**os.environ, "GIT_TERMINAL_PROMPT": "0", "GCM_INTERACTIVE": "never",
+            "GIT_SSH_COMMAND": "ssh -o BatchMode=yes -o ConnectTimeout=10"}
 
 
 class Cache:
@@ -795,13 +806,14 @@ class Cache:
 
     def __enter__(self):
         HOME.mkdir(parents=True, exist_ok=True, mode=0o700)
-        self.lock = open(HOME / ".git.lock", "w")
-        fcntl.flock(self.lock, fcntl.LOCK_EX)
+        self.lock = open(HOME / ".git.lock", "a+")
+        system.lock(self.lock)
         for left in (HOME / "status.git").rglob("*.lock"):
             if time.time() - left.stat().st_mtime > STALE:
                 left.unlink(missing_ok=True)
 
     def __exit__(self, *exc):
+        system.unlock(self.lock)
         self.lock.close()
 
 
@@ -819,7 +831,7 @@ def status_files():
     wanted = "sha256" if len(head[0]) == 64 else "sha1"
     cache = HOME / "status.git"
     if cache.exists() and git("rev-parse", "--show-object-format").decode().strip() != wanted:
-        shutil.rmtree(cache)
+        system.remove_tree(cache)
     if not cache.exists():
         git("init", "-q", "--bare", f"--object-format={wanted}")
     git("fetch", "-q", "--depth=1", "--no-tags", "--", source, "HEAD")
@@ -928,11 +940,11 @@ def count_back():
     keys = {a["id"]: a["session"] for s in board["studios"] for a in s["agents"] if a["session"].startswith("cloud:")}
     keys.update({key.split("/", 1)[1]: key.split("/", 1)[0] for key in board.get("picks", {}) if key.split("/", 1)[1] not in keys})
     copy = HOME / "history.git"
-    shutil.rmtree(copy, ignore_errors=True)
-    env = {**os.environ, "GIT_TERMINAL_PROMPT": "0", "GIT_SSH_COMMAND": "ssh -o BatchMode=yes -o ConnectTimeout=10"}
+    system.remove_tree(copy, ignore_errors=True)
+    env = git_env()
 
     def run_git(*args, timeout=120):
-        return subprocess.run(["git", *args], env=env, capture_output=True, timeout=timeout, check=True).stdout
+        return subprocess.run(["git", *args], env=env, capture_output=True, timeout=timeout, check=True, **system.QUIET).stdout
 
     try:
         # Only small files: status files are, and the pictures make the whole history large.
@@ -953,7 +965,7 @@ def count_back():
             seen.update((p["time"], p["text"]) for p in item["posts"])
             earlier.append((path, item, given.get("project")))
     finally:
-        shutil.rmtree(copy, ignore_errors=True)
+        system.remove_tree(copy, ignore_errors=True)
     with Board() as board:
         ledger = stats.load(HOME)
         if ledger.get("counted_back"):
@@ -977,15 +989,16 @@ def count_back():
 # ---------- choices made on the page ----------
 
 def program():
-    places = [os.environ.get("PATH", ""), str(Path.home() / ".local/bin"), str(Path.home() / ".claude/local")]
-    return shutil.which("claude", path=os.pathsep.join(places))
+    """Claude Code, in a form that answers can safely be handed to."""
+    return system.command("claude")
 
 
 def signed_in():
     """Whether Claude Code on this computer can pass on answers."""
     try:
         out = subprocess.run([program() or "claude", "auth", "status"], env={**os.environ, "NIGHTSHIFT_OFF": "1"},
-                             stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=20)
+                             stdin=subprocess.DEVNULL, capture_output=True, encoding="utf-8", errors="replace", timeout=20,
+                             **system.QUIET)
         return json.loads(out.stdout).get("loggedIn") is True
     except (OSError, ValueError, AttributeError, subprocess.SubprocessError):
         return False
@@ -995,7 +1008,8 @@ def setup():
     """What this computer has of the things the board needs. The page explains how to get the rest."""
     def said(*command):
         try:
-            return subprocess.run(command, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=20).stdout.strip()
+            return subprocess.run(command, stdin=subprocess.DEVNULL, capture_output=True, encoding="utf-8", errors="replace",
+                                  timeout=20, **system.QUIET).stdout.strip()
         except (OSError, subprocess.SubprocessError):
             return ""
     try:
@@ -1003,7 +1017,7 @@ def setup():
     except (OSError, ValueError, AttributeError):
         hooks = {}
     version = re.search(r"(\d+)\.(\d+)", said("git", "--version"))
-    return {"python": sys.version_info >= (3, 9), "claude": bool(program()), "hooks": "nightshift.py" in json.dumps(hooks),
+    return {"python": sys.version_info >= (3, 9), "claude": system.installed("claude"), "hooks": "nightshift.py" in json.dumps(hooks),
             "git": bool(version) and tuple(map(int, version.groups())) >= (2, 29),
             "author": bool(said("git", "config", "user.name") and said("git", "config", "user.email")),
             "reached": bool(repository()) and not Board().read().data.get("trouble")}
@@ -1012,11 +1026,12 @@ def setup():
 def claude(session, text):
     """Hand a message to a cloud chat, as Claude Code's own command does it. Returns what went wrong, or None."""
     if not program():
-        return "Claude Code isn't installed for the board's service."
+        return ("Answers need Claude Code's own Windows installer." if system.WINDOWS and system.installed("claude")
+                else "Claude Code isn't installed for the board's service.")
     try:
         out = subprocess.run([program(), "-p", text, "--cloud", session, "--output-format", "json"], cwd=HOME,
                              env={**os.environ, "NIGHTSHIFT_OFF": "1"}, stdin=subprocess.DEVNULL,
-                             capture_output=True, text=True, timeout=90)
+                             capture_output=True, encoding="utf-8", errors="replace", timeout=90, **system.QUIET)
         said = json.loads(out.stdout.strip().splitlines()[-1]) if out.stdout.strip() else {}
         if out.returncode == 0 and said.get("ok") is True:
             return None
@@ -1146,15 +1161,16 @@ def listen():
 
 def invite():
     """Tell the page how to reach the board, and whether answers can be passed on."""
-    text = json.dumps({"port": Desk.port, "key": Desk.key, "answers": signed_in(), "claude": bool(program())})
+    text = json.dumps({"port": Desk.port, "key": Desk.key, "answers": signed_in(), "claude": system.installed("claude")})
     if text == Desk.said:
         return
     Desk.said = text
     tmp = HOME / "link.tmp"
     tmp.unlink(missing_ok=True)
-    with open(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w") as file:
+    # On Windows the mode does nothing: there the user's own folder is what keeps others out.
+    with open(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w", encoding="utf-8") as file:
         file.write(f"window.nightShiftLink({text});\n")
-    os.replace(tmp, HOME / "link.js")
+    system.replace(tmp, HOME / "link.js")
 
 
 # ---------- names, for the chats in the cloud ----------
@@ -1165,7 +1181,7 @@ def share():
     Only names go up, next to status files that are there already. Nothing about chats on this computer."""
     own = HOME / "names.id"
     if not own.exists():
-        own.write_text(secrets.token_hex(8))
+        own.write_text(secrets.token_hex(8), encoding="utf-8")
     names = {a["id"]: a["name"] for s in Board().read().data["studios"] for a in s["agents"]
              if a["session"].startswith("cloud:") and STATUS_PATH.fullmatch(a["id"] or "")}
     try:
@@ -1173,9 +1189,9 @@ def share():
     except (ValueError, subprocess.CalledProcessError):
         there = {}
     # A second computer deals its own names. The first one that shared stays the one that counts.
-    if there.get("names") == names or not names or there.get("board", own.read_text()) != own.read_text():
+    if there.get("names") == names or not names or there.get("board", system.read_text(own)) != system.read_text(own):
         return False
-    text = json.dumps({"board": own.read_text(), "names": dict(sorted(names.items()))}, indent=1, ensure_ascii=False) + "\n"
+    text = json.dumps({"board": system.read_text(own), "names": dict(sorted(names.items()))}, indent=1, ensure_ascii=False) + "\n"
     push({"names.json": text.encode()}, "Names on the board")
     return True
 
@@ -1256,8 +1272,8 @@ def connect(source, names=None):
 
 def git_plain(*args):
     """A git command that needs no copy of the repository."""
-    env = {**os.environ, "GIT_TERMINAL_PROMPT": "0", "GIT_SSH_COMMAND": "ssh -o BatchMode=yes -o ConnectTimeout=10"}
-    return subprocess.run(["git", *args], env=env, cwd=HOME, capture_output=True, timeout=30, check=True).stdout.decode(errors="replace")
+    return subprocess.run(["git", *args], env=git_env(), cwd=HOME, capture_output=True, timeout=30, check=True,
+                          **system.QUIET).stdout.decode(errors="replace")
 
 
 def watch():
@@ -1267,6 +1283,15 @@ def watch():
     every = max(5, int(os.environ.get("NIGHTSHIFT_POLL") or POLL))
     seen, loaded, wait, good, said = None, 0.0, every, time.time(), None
     HOME.mkdir(parents=True, exist_ok=True, mode=0o700)
+    if system.WINDOWS:
+        if Path(sys.executable).name.lower() == "pythonw.exe":
+            # It has no window to complain in.
+            sys.stderr = open(HOME / "watch.log", "w", encoding="utf-8", buffering=1)
+        # On Linux the service sees to it that there is only one.
+        held = system.only_one(HOME)   # open for as long as this runs
+        if not held:
+            print("night-shift: already watching", file=sys.stderr)
+            return
     try:
         listen()
     except OSError as error:
@@ -1364,6 +1389,15 @@ def run(args):
             raise Problem(f"Cloud threads can't be loaded: {why(error)}")
     if args.command == "watch":
         return watch()
+    if args.command == "autostart":
+        if not system.WINDOWS:
+            raise Problem('This is for Windows. On Linux a service does it: see "Set up by hand" in the README.')
+        if args.text not in ("on", "off"):
+            raise Problem("Say on or off.")
+        HOME.mkdir(parents=True, exist_ok=True, mode=0o700)
+        system.autostart(Path(__file__).resolve(), HOME, args.text == "on")
+        print("Watching now, and from every sign-in." if args.text == "on" else "Stopped watching.")
+        return
     if args.command == "repo":
         if args.text is not None:
             connect("" if args.text == "none" else args.text)
@@ -1397,8 +1431,7 @@ def run(args):
             if not board.file.exists():
                 board.save()
             print(page)
-            subprocess.Popen(["xdg-open", str(page)], stdout=subprocess.DEVNULL,
-                             stderr=subprocess.DEVNULL, start_new_session=True)
+            system.open_file(page)
             return
         if args.command == "stats":
             board.count()
@@ -1457,21 +1490,22 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     commands = parser.add_subparsers(dest="command", required=True)
-    for name in ("start", "hire", "update", "done", "rename", "file", "snapshot", "sync", "watch", "status", "open", "theme", "names", "repo", "stats", "hook"):
+    for name in ("start", "hire", "update", "done", "rename", "file", "snapshot", "sync", "watch", "status", "open", "theme", "names", "repo", "stats", "autostart", "hook"):
         sub = commands.add_parser(name)
         if name == "theme":
             sub.add_argument("name", nargs="?")
-        if name == "repo":
+        if name in ("repo", "autostart"):
             sub.add_argument("text", nargs="?")
         if name in ("hire", "update", "done", "rename"):
             sub.add_argument("who")
-        if name not in ("sync", "watch", "status", "open", "theme", "repo", "stats", "hook"):
+        if name not in ("sync", "watch", "status", "open", "theme", "repo", "stats", "autostart", "hook"):
             sub.add_argument("text")
         if name in ("update", "done"):
             sub.add_argument("--image", action="append", default=[])
             sub.add_argument("--file", action="append", default=[])
             sub.add_argument("--steps")
             sub.add_argument("--progress")
+    system.utf8()
     args = parser.parse_args()
     if args.command == "hook":
         # A problem with the board must never get in the way of the chat.
