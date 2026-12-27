@@ -47,10 +47,10 @@ Your board's data stays in `~/.local/share/night-shift`. Delete that folder too 
 
 ## More
 
-The pages are on the [wiki](https://github.com/gkuba/night-shift/wiki). The same ones come with the download, in `docs`.
+The pages are on the [wiki](https://github.com/gkuba/night-shift/wiki). The same files are in the [docs](docs) folder.
 
-- [How it works](https://github.com/gkuba/night-shift/wiki/How-it-works): cloud projects, characters, stats, icon and troubleshooting ([copy](docs/How-it-works.md))
-- [Make a theme](https://github.com/gkuba/night-shift/wiki/Make-a-theme) ([copy](docs/Make-a-theme.md))
+- [How it works](https://github.com/gkuba/night-shift/wiki/How-it-works): cloud projects, characters, stats, icon and troubleshooting
+- [Make a theme](https://github.com/gkuba/night-shift/wiki/Make-a-theme)
 
 ## License
 
