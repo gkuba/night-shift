@@ -229,19 +229,23 @@ class Board:
     def deal(self, studio):
         """The next character from the shuffled pool all studios share.
 
-        Nobody comes twice until everybody has been dealt. Then the pool is shuffled again
-        and a second one in the same studio gets a number."""
+        Nobody comes twice until everybody has been dealt. Then the pool is shuffled again:
+        whoever has finished their work comes back first, and somebody who is still busy only
+        when nobody else is left. A second one in the same studio gets a number."""
         first = lambda name: name.split(" ")[0]
         here = [a["name"] for a in studio["agents"]]
-        taken = {n.casefold() for n in here} | {a["name"].casefold() for s in self.data["studios"] for a in s["agents"]}
+        everyone = studio["agents"] + [a for s in self.data["studios"] if s is not studio for a in s["agents"]]
+        taken = {first(a["name"]) for a in everyone}
+        busy = {first(a["name"]) for a in everyone if a["status"] != "done"}
         if "pool" not in self.data:
-            self.data["pool"] = [n for n in random.sample(NAMES, len(NAMES)) if n.casefold() not in taken]
+            self.data["pool"] = [n for n in random.sample(NAMES, len(NAMES)) if n not in taken]
         pool = self.data["pool"]
         pool[:] = [n for n in pool if n in NAMES]
         present = {first(n) for n in here}
-        if not pool or present.issuperset(pool) and not present.issuperset(NAMES):
-            pool += random.sample(NAMES, len(NAMES))
-        base = next((n for n in pool if n not in present), pool[0])
+        rank = lambda n: (n in busy, n in present)
+        if not pool or min(map(rank, pool)) > min(map(rank, NAMES)):
+            pool += [n for n in random.sample(NAMES, len(NAMES)) if n not in pool]
+        base = min(pool, key=rank)
         pool.remove(base)
         name, n = base, 1
         while name.casefold() in {n.casefold() for n in here}:
