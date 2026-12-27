@@ -1,0 +1,4 @@
+Statuses don't belong in this repository.
+
+Threads report with night-shift/status.py from a clone of their own, private status repository.
+This file takes the place of the status/ folder on purpose, so that a report sent here by mistake fails.

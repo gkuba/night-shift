@@ -125,6 +125,13 @@ Read {datetime.now(timezone.utc):%Y-%m-%d %H:%M} UTC. Names can change on the bo
     return text
 
 
+def refuse():
+    """Stop in the repository of the board itself, which may be public."""
+    if (ROOT / "page" / "build.py").exists() or (ROOT / "status").is_file():
+        sys.exit("This is the Night Shift project itself. Statuses don't belong here: run this from a clone of the status "
+                 "repository, which the project's instructions name.")
+
+
 def main():
     ask = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ask.add_argument("--project", required=True)
@@ -133,11 +140,10 @@ def main():
     for name in ("state", "note", "progress", "steps", "post", "image", "activity", "chat", "session", "question", "options", "file"):
         ask.add_argument("--" + name)
     given = ask.parse_args()
-    if (ROOT / "page" / "build.py").exists():
-        sys.exit("This is the Night Shift project itself. Statuses don't belong here: run this from a clone of the status "
-                 "repository, which the project's instructions name.")
+    refuse()
     if given.names:
         git("pull", "-q", "--rebase", "--autostash", "origin", "main")
+        refuse()
         print(names(given.project))
         return
     if not given.title:
@@ -153,6 +159,7 @@ def main():
     name, email = author()
     who = ["-c", f"user.name={name}", "-c", f"user.email={email}"]
     git("pull", "-q", "--rebase", "--autostash", "origin", "main", who=who)
+    refuse()
     old = json.loads(file.read_text()) if file.exists() else {"state": "working"}
     new = {**old, "project": given.project, "title": given.title,
            "time": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}
@@ -196,6 +203,7 @@ def main():
         # Somebody else was faster: put this commit on top of theirs.
         time.sleep(1 + attempt)
         git("pull", "-q", "--rebase", "--autostash", "origin", "main", who=who)
+        refuse()
     sys.exit("The push was refused five times. Try again later.")
 
 
