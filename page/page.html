@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Night Shift</title>
+<link rel="icon" type="image/png" href="@ICON@">
+<style>
+@FONTS@:root{--sky:url(@SKY@)}
+@CSS@</style>
+</head>
+<body>
+<div class="app" id="app">
+  <div class="back" id="back"></div>
+  <nav class="pane" aria-label="Projects">
+    <div class="brand"><img src="@ICON@" alt=""><b>Night<span>Shift</span></b></div>
+    <label class="find"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><input id="q" type="search" placeholder="Search updates" aria-label="Search updates"></label>
+    <div class="chans" id="chans"></div>
+    <details class="problems" id="problems" hidden></details>
+    <div class="link" id="link"></div>
+  </nav>
+  <div class="home" id="home"><header id="hello"></header>
+    <div class="deck"><section><h2>Studios</h2><div class="tiles" id="tiles"></div><div id="others" hidden><h2>Other chats</h2><div class="tiles" id="chats"></div></div></section><section class="aside" id="aside"></section></div></div>
+  <div class="theme" id="theme"></div>
+  <main class="pane">
+    <header class="hero"><div class="ttl"><h1 id="title"></h1><p id="sub"></p></div><div class="bar" id="bar"></div>
+      <div class="pins"><button class="btn need" id="need" aria-expanded="false" aria-controls="list"></button><div class="list" id="list" hidden></div></div>
+      <button class="btn" id="showTeam" aria-label="Show agents"><svg viewBox="0 0 24 24"><circle cx="9" cy="8.5" r="3.5"/><path d="M2.5 20c.5-4 3-6 6.500-6s6 2 6.500 6M16 5.300a3.500 3.500 0 0 1 0 6.400M18 14.500c2 .8 3.200 2.600 3.500 5.500"/></svg><span>Agents</span></button>
+      <div class="view" id="view" role="group" aria-label="View"><button data-v="chat">Chat</button><button data-v="office">Office</button></div></header>
+    <div class="feed" id="feed" tabindex="0" aria-label="Updates"><div id="posts"></div></div>
+    <div class="floors" id="floors" role="group" aria-label="Floors"></div>
+    <div class="stage" id="stage"></div>
+  </main>
+  <aside class="pane" id="side" aria-label="Agent details"></aside>
+</div>
+<dialog id="big"><button class="x" aria-label="Close picture"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button><img alt=""><div class="crop" id="bigDesk" hidden></div></dialog>
+<dialog id="choose" aria-label="Choose"></dialog>
+<script>
+/* The standard desks of the eight studios, in percent of the picture: the person's box, the corners of the screen, and a mask of what stands in front. */
+const LAYOUT = @LAYOUT@;
+const PEOPLE = "@PEOPLE@".split(" ");
+@JS@</script>
+</body>
+</html>
