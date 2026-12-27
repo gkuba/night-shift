@@ -886,7 +886,7 @@ function settings() {
 const SETUP = [
   ["python", "Python 3.9 or newer", () => `Get it from <a href="https://www.python.org/downloads/" target="_blank" rel="noopener">python.org</a>.`],
   ["claude", "Claude Code", () => `<a href="https://code.claude.com/docs/en/setup" target="_blank" rel="noopener">Install Claude Code</a>. Your Claude account has to include it.`],
-  ["hooks", "Claude Code tells the board about its chats", () => `Ask Claude Code on this computer to do it: ${copyBox("askHooks", "Set up the Night Shift hooks in my Claude Code settings, as the Night Shift README describes under Install.")}`],
+  ["hooks", "Claude Code tells the board about its chats", () => `Ask Claude Code on this computer to do it: ${copyBox("askHooks", "Set up the Night Shift hooks on this computer, as described under \"Set up by hand\" in https://github.com/gkuba/night-shift. Back up ~/.claude/settings.json first, keep everything already in it, and add no hook twice.")}`],
   ["git", "Git 2.29 or newer", () => `Get it from <a href="https://git-scm.com/downloads" target="_blank" rel="noopener">git-scm.com</a>.`, 1],
   ["author", "Git knows your name", () => `Put your own name and email in these commands and run them in a terminal. They are stored with every change in your repository. ${copyBox("cmdAuthor", 'git config --global user.name "Your name"\ngit config --global user.email "you@example.com"')}`, 1],
   ["reached", "Your repository answers", () => data.repo ? "The last tries failed. Check your connection, and that this computer still has access to the repository." : "Choose Full sync below and save the address of your repository.", 1],

@@ -22,6 +22,7 @@ For the board on one computer:
 
 - Linux, for now (Windows is planned)
 - A Claude account that includes Claude Code, and [Claude Code](https://code.claude.com/docs/en/setup) itself
+- Git, to download it
 - Python 3.9 or newer
 - A web browser
 
@@ -29,7 +30,7 @@ For full sync with Projects on claude.ai, also:
 
 - An account that has Projects with Claude Code threads
 - A GitHub account with a private repository for the statuses, connected to Claude
-- Git 2.29 or newer, signed in to GitHub, with your name and email set
+- Git in version 2.29 or newer, signed in to GitHub, with your name and email set
 
 For answer buttons that send straight to a chat, sign in once with `claude auth login`.
 
@@ -37,23 +38,51 @@ For answer buttons that send straight to a chat, sign in once with `claude auth 
 
 ## Install
 
-1. Copy the skill:
+Set up the skill:
 
-   ```bash
-   mkdir -p ~/.claude/skills && cp -r night-shift ~/.claude/skills/
-   ```
+```bash
+git clone https://github.com/gkuba/night-shift
+mkdir -p ~/.claude/skills && cp -r night-shift/night-shift ~/.claude/skills/
+```
 
-2. In `~/.claude/settings.json`, add this command hook under `hooks`, next to any you already have, for `UserPromptSubmit`, `SubagentStart`, `SubagentStop`, `Stop`, `StopFailure`, `Interrupt`, `SessionEnd`, `PreToolUse` and `PostToolUse`:
+Then say "open Night Shift" in a new Claude Code chat.
 
-   ```json
-   {"hooks": [{"type": "command", "command": "python3 \"$HOME/.claude/skills/night-shift/nightshift.py\" hook", "async": true}]}
-   ```
+### Full install with Claude (optional)
 
-   Leave `async` out for `SessionEnd` and `Interrupt`. For `PostToolUse` also set `"matcher": "mcp__ccd_sidebar__(list_groups|list_sections|move_sessions)|TodoWrite|TaskCreate|TaskUpdate"`, which lets the board follow the desktop app's sidebar groups and each agent's own task list. For `PreToolUse` set `"matcher": "Edit|Write|NotebookEdit|Read|Grep|Glob|Bash|PowerShell|WebSearch|WebFetch"`, which tells the board what kind of work each agent is doing.
+The skill alone shows what a chat posts itself. For the full board, chats also report by themselves and the page updates live. Claude can set that up and check what your computer is missing. Paste this into Claude Code:
+
+```text
+Do the full Night Shift install on this computer: https://github.com/gkuba/night-shift
+
+1. Read the README's "What you need". Check for Git, Python 3.9 or newer, a web browser and Claude Code. If something is missing, tell me in plain words what it is for and how to get it, and ask before you install anything.
+2. Clone the repository, or update the clone if I have one, and copy its night-shift folder to ~/.claude/skills/night-shift.
+3. Set up the hooks and the live-update service as the README describes under "Set up by hand". Back up ~/.claude/settings.json first, keep everything already in it, and add no hook twice.
+4. Check your work: settings.json is still valid, the service is running, and this chat shows up in "nightshift.py status" after my next message.
+5. Open the board, tell me what you changed, and point me to Settings on the board. Leave full sync off: I choose that there.
+```
+
+The same prompt also updates an older install.
+
+### Set up by hand
+
+**Hooks.** In `~/.claude/settings.json`, add this command hook under `hooks`, next to any you already have, for `UserPromptSubmit`, `SubagentStart`, `SubagentStop`, `Stop`, `StopFailure`, `Interrupt`, `SessionEnd`, `PreToolUse` and `PostToolUse`:
+
+```json
+{"hooks": [{"type": "command", "command": "python3 \"$HOME/.claude/skills/night-shift/nightshift.py\" hook", "async": true}]}
+```
+
+Leave `async` out for `SessionEnd` and `Interrupt`. For `PostToolUse` also set `"matcher": "mcp__ccd_sidebar__(list_groups|list_sections|move_sessions)|TodoWrite|TaskCreate|TaskUpdate"`, which lets the board follow the desktop app's sidebar groups and each agent's own task list. For `PreToolUse` set `"matcher": "Edit|Write|NotebookEdit|Read|Grep|Glob|Bash|PowerShell|WebSearch|WebFetch"`, which tells the board what kind of work each agent is doing.
+
+**Live updates.** The service saves what you choose on the page and loads cloud threads. To start it with your login, run this in the clone:
+
+```bash
+mkdir -p ~/.config/systemd/user && cp systemd/night-shift-watch.service ~/.config/systemd/user/
+systemctl --user daemon-reload && systemctl --user enable --now night-shift-watch.service
+```
 
 ## Cloud projects
 
-Claude's cloud project threads run no local hooks, so they report through the `status/` folder of this repository, and the board on the home computer reads it.
+Claude's cloud project threads run no local hooks, so they report through the `status/` folder of a repository of yours, and the board on the home computer reads it.
 
 Choose the repository on the board under **Settings**:
 
@@ -74,14 +103,7 @@ An answer from the board is fine for a review or a choice. Before a step that ca
 
 Every thread has a name on the board. `nightshift.py names once` puts them in `names.json` and pushes that file to the status repository. After `nightshift.py names on`, `watch` does so by itself whenever a name changes: a new thread, or another character chosen on the page. This is off unless you turn it on. Only the first computer that does this counts. Delete `names.json` to let another one take over.
 
-`nightshift.py sync` loads them once. `nightshift.py watch` stays running and loads them within about 15 seconds of a push (`NIGHTSHIFT_POLL` sets the seconds). It asks the repository for its newest commit, and it saves the characters and studios you choose on the page. For that it listens on this computer only (127.0.0.1, a free port each time) and accepts nothing without the key in `link.js`, which only your user can read. Without it the page still works, but choices can't be saved. To start it with your login:
-
-```bash
-mkdir -p ~/.config/systemd/user && cp systemd/night-shift-watch.service ~/.config/systemd/user/
-systemctl --user daemon-reload && systemctl --user enable --now night-shift-watch.service
-```
-
-If you used the older two-minute timer, turn it off with `systemctl --user disable --now night-shift-sync.timer`.
+`nightshift.py sync` loads them once. `nightshift.py watch` stays running and loads them within about 15 seconds of a push (`NIGHTSHIFT_POLL` sets the seconds). It asks the repository for its newest commit, and it saves the characters and studios you choose on the page. For that it listens on this computer only (127.0.0.1, a free port each time) and accepts nothing without the key in `link.js`, which only your user can read. Without it the page still works, but choices can't be saved. "Set up by hand" above says how to start it.
 
 A list can also be loaded by hand with `nightshift.py snapshot FILE` (format in `SKILL.md`).
 
