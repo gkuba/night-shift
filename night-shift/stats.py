@@ -234,8 +234,8 @@ def mood(who, working, now):
 def badges(who):
     seconds, done = sum(who["seconds"].values()), sum(who["finished"].values())
     return [name for name, has in (
-        ("First finish", done >= 1), ("10 finished", done >= 10), ("100 finished", done >= 100),
-        ("10 hours", seconds >= 36000), ("100 hours", seconds >= 360000), ("Night owl", who["night"]),
+        ("Clocked In", done >= 1), ("Closer", done >= 10), ("Powerhouse", done >= 100),
+        ("Regular", seconds >= 36000), ("Veteran", seconds >= 360000), ("Night owl", who["night"]),
         ("All-rounder", all(who["seconds"].get(k, 0) >= 3600 for k in KINDS))) if has]
 
 

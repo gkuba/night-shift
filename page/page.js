@@ -165,10 +165,13 @@ const bars = p => `<div class="skills">${SKILLS.map(([k, t]) => [t, ...p.skills[
 /* Where a character has worked, behind "Show more". It stays open while that character is looked at. */
 let more = "";
 const worked = (p, name) => { const open = more === name; return `<button class="link-btn more" data-more="${esc(name)}" aria-expanded="${open}">${open ? "Show less" : "Show more"}</button>${open ? `<h4>Projects, most hours first</h4><ol class="worked">${(p.projects || []).map(([t, h, j, f]) => `<li><b>${esc(t || "Project not recorded")}</b><span>${hours(h)}</span><span>${plural(j, "job", "jobs")}</span><span>${f} finished</span></li>`).join("")}</ol>` : ""}`; };
+/* The names don't say what a badge is for, so each one tells: on hover, and from the keyboard. */
+const BADGES = { "Clocked In": "Finished a first piece of work", "Closer": "Finished 10 pieces of work", "Powerhouse": "Finished 100 pieces of work", "Regular": "Worked 10 hours", "Veteran": "Worked 100 hours", "Night owl": "Worked between midnight and 5 AM", "All-rounder": "Worked an hour or more in each of the five skills" };
+const badge = (b, stop) => `<span data-tip="${esc(BADGES[b] || b)}"${stop ? ` tabindex="0" aria-label="${esc(`${b}: ${BADGES[b] || b}`)}"` : ""}>${esc(b)}</span>`;
 function statsBlock(a) {
   const p = person(a.name); if (!p) return "";
   return `<section class="sheet"><h3>${esc(a.name.split(" ")[0])}, all projects</h3><p class="rank"><b>Level ${p.level} ${esc(p.title)}</b>${game ? `<em>${esc(p.mood)}</em>` : ""}</p><span class="track" title="${p.next}% of the way to level ${p.level + 1}"><i style="width:${p.next}%"></i></span>
-  <div class="three-nums"><span><b>${p.jobs}</b>${p.jobs === 1 ? "job" : "jobs"}</span><span><b>${hours(p.hours)}</b>worked</span><span><b>${p.finished}</b>finished</span></div>${bars(p)}${game && p.badges.length ? `<div class="badges">${p.badges.map(b => `<span>${esc(b)}</span>`).join("")}</div>` : ""}${worked(p, a.name.split(" ")[0])}</section>`;
+  <div class="three-nums"><span><b>${p.jobs}</b>${p.jobs === 1 ? "job" : "jobs"}</span><span><b>${hours(p.hours)}</b>worked</span><span><b>${p.finished}</b>finished</span></div>${bars(p)}${game && p.badges.length ? `<div class="badges">${p.badges.map(b => badge(b, true)).join("")}</div>` : ""}${worked(p, a.name.split(" ")[0])}</section>`;
 }
 /* For choosing a character: what they are best at, and who is best at one kind of work. */
 let skill = "";
@@ -182,7 +185,7 @@ const earned = name => {
   const p = person(name), l = p ? p.level : 0, next = p ? p.next : 0;
   return `<span class="full${p ? "" : " new-face"}"><span class="rank"><em>${p ? `Level ${l} ${esc(p.title)}` : "No work yet"}</em>${p && game ? `<i>${esc(p.mood)}</i>` : ""}</span><span class="track"${p ? ` title="${next}% of the way to level ${l + 1}"` : ""}><i style="width:${next}%"></i></span>
   <span class="counts"><span><b>${p ? p.jobs : 0}</b> ${p?.jobs === 1 ? "job" : "jobs"}</span><span><b>${hours(p ? p.hours : 0)}</b> worked</span><span><b>${p ? p.finished : 0}</b> finished</span></span>
-  <span class="skills">${SKILLS.map(([k, t]) => { const [lv, x] = p ? p.skills[k] : [0, 0], on = skill === k ? ' class="on"' : ""; return `<span${on}>${t}</span><span class="track"><i style="width:${lv ? Math.max(x, 4) : 0}%"></i></span><span${on}>${lv ? "Lv " + lv : "none"}</span>`; }).join("")}</span>${p && game && p.badges.length ? `<span class="badges">${p.badges.map(b => `<span>${esc(b)}</span>`).join("")}</span>` : ""}</span>`;
+  <span class="skills">${SKILLS.map(([k, t]) => { const [lv, x] = p ? p.skills[k] : [0, 0], on = skill === k ? ' class="on"' : ""; return `<span${on}>${t}</span><span class="track"><i style="width:${lv ? Math.max(x, 4) : 0}%"></i></span><span${on}>${lv ? "Lv " + lv : "none"}</span>`; }).join("")}</span>${p && game && p.badges.length ? `<span class="badges">${p.badges.map(b => badge(b)).join("")}</span>` : ""}</span>`;
 };
 /* Best at the chosen kind of work first, then by level. Those without any come last, in their usual order. */
 const ranked = cast => [...cast].sort((a, b) => {
