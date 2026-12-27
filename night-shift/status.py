@@ -17,10 +17,11 @@ and what is left out stays as it was.
   --activity  coding, testing, art, research or writing
   --chat      the https://claude.ai/ address of this thread, for the "Open in Claude" button
   --session   this thread's session id (session_...), so that answers given on the board arrive here
-  --question  with "waiting on you": what you need to know, as one question
-  --options   up to four short answers to it, one per line; each becomes a button
+  --question  needed with "waiting on you" and "ready for review": the one thing the person decides or does
+  --options   the answers to exactly that question, up to four, one per line or with | between them; each is a button
 
-"ready for review" gets the buttons "I like it" and "Change it".
+Without --options, a yes-or-no question gets "Yes" and "No", and "ready for review" gets "I like it" and "Make changes".
+If the person has to do something, ask whether it's done and give "Done". Work that needs no answer is "done".
 An answer from the board arrives as a message in this thread.
 
   python3 night-shift/status.py --project "Night Shift" --names
@@ -132,6 +133,21 @@ def refuse():
                  "repository, which the project's instructions name.")
 
 
+WAITING = ("waiting", "waiting on you", "ready for review")
+
+
+def buttons(question, options, state):
+    """The answers under a question: the given ones, or a pair that fits. None when it can only be answered in words."""
+    given = [o.strip() for o in re.split(r"[|\n]", options or "") if o.strip()][:4]
+    if given:
+        return given
+    if state == "ready for review":
+        return ["I like it", "Make changes"]
+    last = re.split(r"[.!?:]\s+", question.strip())[-1].lower()
+    open_ended = re.search(r"\b(what|which|who|whose|where|why|how|or)\b|^when\b", last)
+    return ["Yes", "No"] if last.endswith("?") and not open_ended else []
+
+
 def main():
     ask = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ask.add_argument("--project", required=True)
@@ -148,6 +164,13 @@ def main():
         return
     if not given.title:
         ask.error("--title is needed")
+    state = (given.state or "").lower()
+    if state in WAITING and not (given.question or "").strip():
+        ask.error(f'--question is needed with "{given.state}": the one thing the person has to decide or do, with '
+                  "--options for the answers. If nothing is needed from them, the state is done; if you wait for "
+                  "something else, it is working")
+    if given.options and not given.question:
+        ask.error("--options needs --question")
     if given.image and not given.post:
         ask.error("--image needs --post")
     folder = ROOT / "status" / slug(given.project)
@@ -166,12 +189,12 @@ def main():
     for key in ("state", "note", "progress", "activity", "chat", "session"):
         if getattr(given, key) is not None:
             new[key] = getattr(given, key)
-    if str(new["state"]).lower() not in ("waiting", "waiting on you", "ready for review") or given.state:
+    if str(new["state"]).lower() not in WAITING or given.state:
         # A question belongs to one wait only.
         new.pop("question", None), new.pop("options", None)
     if given.question:
         new["question"] = given.question
-        new["options"] = [line.strip() for line in (given.options or "").splitlines() if line.strip()][:4]
+        new["options"] = buttons(given.question, given.options, str(new["state"]).lower())
     if given.steps is not None:
         new["steps"] = [line.strip() for line in given.steps.splitlines() if line.strip()]
     changed = [file]
@@ -194,6 +217,9 @@ def main():
         if not git("push", "-q", "origin", "HEAD:main", check=False).returncode:
             print(f"On the board: {given.title}, {new.get('state')}")
             names(given.project)
+            if given.question:
+                print(f"Buttons: {', '.join(new['options'])}" if new["options"] else
+                      "No buttons, so this can only be answered in the chat. If short answers would do, report again with --options.")
             lacking = [f"--{key}" for key in ("chat", "session") if not new.get(key)]
             if lacking:
                 print(f"Still missing: {' and '.join(lacking)}. Report again with it, or nobody can answer from the board.")

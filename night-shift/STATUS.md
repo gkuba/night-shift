@@ -20,7 +20,18 @@ What is left out of a command stays as it was. Always use the same `--project` a
 - `--activity`: `coding`, `testing`, `art`, `research` or `writing`, the kind of task this is. It decides which skill the work raises. Give it with the first report.
 - `--chat`: the thread's `https://claude.ai/` address, for the "Open in Claude" button. Give it with the first report.
 - `--session`: the thread's session id (`session_...`), so that answers from the board reach it. Give it with the first report.
-- `--question`: with `waiting on you`, the one thing you need to know. `--options` adds up to four short answers, one per line; each becomes a button. `ready for review` gets "I like it" and "Change it" by itself.
+- `--question`: the one thing the person has to decide or do. `waiting on you` and `ready for review` need it.
+- `--options`: the answers to that question, up to four, one per line. Each becomes a button, so they have to fit:
+
+| You need | State | Question | Options |
+|---|---|---|---|
+| a choice | `waiting on you` | Should the glow be stronger or softer? | `Stronger`, `Softer`, `Keep it` |
+| a yes or no | `waiting on you` | Put it on main? | none needed: `Yes`, `No` |
+| something done | `waiting on you` | Did you restart the app? | `Done` |
+| an opinion on your work | `ready for review` | Do you like the new icon? | none needed: `I like it`, `Make changes` |
+| an answer in words | `waiting on you` | What should the team be called? | none: the button opens the chat |
+
+Finished work that needs no answer is `done`, not `ready for review`.
 
 When to report:
 

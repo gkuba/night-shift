@@ -51,7 +51,7 @@ function read() {
       const touched = +new Date(x.touched), steps = x.steps || [], step = steps.find(p => p.state === "working"), done = steps.filter(p => p.state === "done").length;
       const a = A[s.id + "/" + x.name] = { id: s.id + "/" + x.name, p: s.id, seat: desks.get(x) ?? -1, name: x.name, task: x.assignment, lead: x.role !== x.assignment ? x.role : "", touched, steps,
         state: x.status === "working" && minutes(touched) > QUIET ? "quiet" : x.status, count: x.progress || (steps.length > 1 ? { done, of: steps.length, unit: "steps" } : null),
-        session: x.session, cloud: x.session.startsWith("cloud:"), chat: x.chat, activity: x.activity, category: x.category || ["", ""], ask: x.status === "waiting" ? x.ask || { kind: "question", text: "", options: [] } : null, to: x.to, asked: x.touched };
+        session: x.session, cloud: x.session.startsWith("cloud:"), chat: x.chat, activity: x.activity, category: x.category || ["", ""], ask: x.status === "waiting" ? x.ask || { kind: "none", text: "", options: [] } : null, to: x.to, asked: x.touched };
       a.now = x.status === "working" ? cap(x.note || step?.text || x.doing || "") : "";
       a.doing = x.status === "working" && x.doing && cap(x.doing) !== a.now ? x.doing : "";
       a.posts = x.snapshots.map((n, i) => {
@@ -228,7 +228,7 @@ function pins() {
 }
 const list = on => { $("list").hidden = !on; $("need").setAttribute("aria-expanded", !!on); };
 /* What an agent needs, and the ways to answer it. */
-const need = a => a.ask.kind === "review" ? "Wants your OK" : "Has a question";
+const need = a => ({ review: "Wants your OK", question: "Has a question" })[a.ask.kind] || "Needs you in the chat";
 /* An answer goes straight to the chat when Claude Code on this computer is signed in. Otherwise it is copied, and the chat opens for pasting. */
 const direct = a => link?.answers && a.to;
 let reply = null;   /* {id, note, error, busy}: the answer being written */
@@ -620,8 +620,8 @@ document.addEventListener("click", e => {
   else if (d.room) chooser("room", d.room);
   else if (b.id === "editRoom") chooser("room", proj);
   else if (d.take) take(d.take);
-  else if (d.answer) { if (d.answer === "Change it") { reply = { id: d.of, note: true }; draw(); $("note")?.focus(); } else send(d.of, d.answer); }
-  else if (b.id === "sendNote") { const t = $("note").value.trim(); if (t) send(reply.id, "Change it", t); else $("note").focus(); }
+  else if (d.answer) { if (d.answer === "Make changes") { reply = { id: d.of, note: true }; draw(); $("note")?.focus(); } else send(d.of, d.answer); }
+  else if (b.id === "sendNote") { const t = $("note").value.trim(); if (t) send(reply.id, "Make changes", t); else $("note").focus(); }
   else if (b.id === "noNote") { reply = null; draw(); }
   else if (d.p) go(d.p);
   else if (d.desk) { const g = $("big"); g.querySelector("img").hidden = true; put("bigDesk", closeUp(d.desk, false)); $("bigDesk").hidden = false; g.showModal(); screens(); }

@@ -694,7 +694,6 @@ def hook(event):
 
 # ---------- cloud snapshot ----------
 
-REVIEW = ["I like it", "Change it"]
 SESSION = re.compile(r"(?:session|cse)_[A-Za-z0-9]{10,60}")
 CHAT = re.compile(r"https://claude\.ai/[A-Za-z0-9/_?=&%.-]{1,300}")
 STATES = {"working": "working", "landing": "working", "waiting": "waiting",
@@ -716,15 +715,15 @@ def stamp(value):
 
 
 def request(given, state):
-    """What a waiting thread wants: a look at its work, or an answer, maybe one of a few given ones."""
+    """What a waiting thread asks, and the answers it offers. status.py sees to it that these fit the question."""
     if STATES[state.casefold()] != "waiting":
         return None
     text = lambda value, limit: clean(value, limit) if isinstance(value, str) else ""
-    options = given.get("options") if isinstance(given.get("options"), list) else []
-    question = text(given.get("question"), 300)
-    review = state.casefold() == "ready for review" and not question
-    return {"kind": "review" if review else "question", "text": question,
-            "options": REVIEW if review else [o for o in (text(o, 60) for o in options[:4]) if o]}
+    question, options = text(given.get("question"), 300), given.get("options")
+    # Older reports joined their answers with a |.
+    options = [text(part, 60) for o in options if isinstance(o, str) for part in o.split("|")] if isinstance(options, list) else []
+    kind = "review" if question and state.casefold() == "ready for review" else "question" if question else "none"
+    return {"kind": kind, "text": question, "options": list(dict.fromkeys(filter(None, options)))[:4] if question else []}
 
 
 def thread(given, time, key=None):
