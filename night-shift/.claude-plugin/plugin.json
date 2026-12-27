@@ -1,0 +1,8 @@
+{
+  "name": "night-shift",
+  "description": "A board for your Claude Code agents",
+  "author": {"name": "gkuba"},
+  "repository": "https://github.com/gkuba/night-shift",
+  "license": "MIT",
+  "skills": ["./"]
+}

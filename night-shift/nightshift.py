@@ -8,7 +8,6 @@
   nightshift.py rename WHO "new name"      the name of a character gives the agent that character
   nightshift.py file   "studio"            move this chat's agents to another studio
   nightshift.py status                     who is who in this studio
-  nightshift.py snapshot FILE|-            replace a project's cloud threads from JSON
   nightshift.py sync                       load cloud threads from the status repository
   nightshift.py watch                      keep loading them, and save what is chosen on the page
   nightshift.py open                       show the page
@@ -17,7 +16,7 @@
   nightshift.py names once|on|off          share the names of cloud threads with their chats, in names.json
   nightshift.py stats                      what each character has earned
   nightshift.py hook                       record a hook event read from stdin
-  nightshift.py autostart on|off           Windows: keep watching from every sign-in on
+  nightshift.py autostart on|off           start Night Shift with the computer, or not
 
 WHO is a name or a role. Everything is stored in ~/.local/share/night-shift.
 """
@@ -39,6 +38,7 @@ from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+import service
 import stats
 import system
 import themes
@@ -638,6 +638,11 @@ def hook(event):
         return todo(event) if event.get("tool_name") in ("TodoWrite", "TaskCreate", "TaskUpdate") else sidebar(event)
     if kind == "PreToolUse":
         return working_on(event)
+    if kind == "SessionStart":
+        if os.environ.get("CLAUDE_PLUGIN_ROOT"):
+            service.retire_hand_install(HOME)
+            service.ensure(HOME)
+        return
     title = chat_title(session)
     about = described(event) if kind == "SubagentStart" else None
     with Board() as board:
@@ -736,19 +741,6 @@ def thread(given, time, key=None):
             "chat": link if isinstance(link := given.get("chat"), str) and CHAT.fullmatch(link) else None,
             "to": to if isinstance(to := given.get("session"), str) and SESSION.fullmatch(to) else None,
             "ask": request(given, state), "note": clean(given.get("note") or "", 500), "time": time}
-
-
-def read_snapshot(source):
-    """(project, time, threads) from a JSON file, or stdin for "-"."""
-    try:
-        given = json.loads(sys.stdin.read() if source == "-" else system.read_text(source))
-        project, taken = clean(given["project"], 60), stamp(given.get("time"))
-        threads = [thread(t, taken) for t in given["threads"]]
-    except (OSError, ValueError, KeyError, TypeError, AttributeError) as error:
-        raise Problem(f"Bad snapshot: {error!r}. States: {', '.join(STATES)}.")
-    if not plain(project):
-        raise Problem("Bad snapshot: the project needs a name.")
-    return project, taken, threads
 
 
 def snapshot(board, project, taken, threads):
@@ -1026,12 +1018,8 @@ def setup():
                                   timeout=20, **system.QUIET).stdout.strip()
         except (OSError, subprocess.SubprocessError):
             return ""
-    try:
-        hooks = json.loads((Path.home() / ".claude" / "settings.json").read_text(encoding="utf-8")).get("hooks", {})
-    except (OSError, ValueError, AttributeError):
-        hooks = {}
     version = re.search(r"(\d+)\.(\d+)", said("git", "--version"))
-    return {"python": sys.version_info >= (3, 9), "claude": system.installed("claude"), "hooks": "nightshift.py" in json.dumps(hooks),
+    return {"claude": system.installed("claude"), "startup": service.startup_on(),
             "git": bool(version) and tuple(map(int, version.groups())) >= (2, 29),
             "author": bool(said("git", "config", "user.name") and said("git", "config", "user.email")),
             "reached": bool(repository()) and not Board().read().data.get("trouble")}
@@ -1095,6 +1083,14 @@ def choose(wish):
         # After signing in to Claude Code, without waiting for the next round.
         invite()
         return {"ok": True, "answers": signed_in(), "setup": setup()}
+    if "startup" in wish:
+        if not isinstance(wish["startup"], bool):
+            raise ValueError
+        try:
+            service.startup(HOME, wish["startup"])
+        except (OSError, subprocess.SubprocessError) as error:
+            return {"ok": False, "error": why(error), "startup": service.startup_on()}
+        return {"ok": True, "startup": service.startup_on()}
     if "repo" in wish:
         if not isinstance(wish["repo"], str) or not isinstance(wish.get("names"), bool):
             raise ValueError
@@ -1297,15 +1293,14 @@ def watch():
     every = max(5, int(os.environ.get("NIGHTSHIFT_POLL") or POLL))
     seen, loaded, wait, good, said = None, 0.0, every, time.time(), None
     HOME.mkdir(parents=True, exist_ok=True, mode=0o700)
-    if system.WINDOWS:
-        if Path(sys.executable).name.lower() == "pythonw.exe":
-            # It has no window to complain in.
-            sys.stderr = open(HOME / "watch.log", "w", encoding="utf-8", buffering=1)
-        # On Linux the service sees to it that there is only one.
-        held = system.only_one(HOME)   # open for as long as this runs
-        if not held:
-            print("night-shift: already watching", file=sys.stderr)
-            return
+    if system.WINDOWS and Path(sys.executable).name.lower() == "pythonw.exe":
+        # It has no window to complain in.
+        sys.stderr = open(HOME / "watch.log", "w", encoding="utf-8", buffering=1)
+    held = system.only_one(HOME)   # open for as long as this runs
+    if not held:
+        print("night-shift: already watching", file=sys.stderr)
+        return
+    (HOME / "watch.version").write_text(service.fingerprint(), encoding="utf-8")
     try:
         listen()
     except OSError as error:
@@ -1404,13 +1399,15 @@ def run(args):
     if args.command == "watch":
         return watch()
     if args.command == "autostart":
-        if not system.WINDOWS:
-            raise Problem('This is for Windows. On Linux a service does it: see "Set up by hand" in the README.')
         if args.text not in ("on", "off"):
             raise Problem("Say on or off.")
         HOME.mkdir(parents=True, exist_ok=True, mode=0o700)
-        system.autostart(Path(__file__).resolve(), HOME, args.text == "on")
-        print("Watching now, and from every sign-in." if args.text == "on" else "Stopped watching.")
+        try:
+            service.startup(HOME, args.text == "on")
+            service.ensure(HOME)
+        except (OSError, subprocess.SubprocessError) as error:
+            raise Problem(why(error))
+        print("Night Shift starts with the computer." if args.text == "on" else "Night Shift no longer starts with the computer.")
         return
     if args.command == "repo":
         if args.text is not None:
@@ -1434,12 +1431,12 @@ def run(args):
                 board.data["names"] = args.text == "on"
                 board.save()
         return
-    given = read_snapshot(args.text) if args.command == "snapshot" else None
+    if args.command == "open":
+        try:
+            service.ensure(HOME)   # the page can only save choices while this runs
+        except (OSError, subprocess.SubprocessError) as error:
+            print(f"night-shift: the page won't update live: {why(error)}", file=sys.stderr)
     with Board() as board:
-        if given:
-            studio = snapshot(board, *given)
-            print(f'{len(given[2])} cloud threads in {studio["name"]}')
-            return board.save()
         if args.command == "open":
             page = board.page()
             if not board.file.exists():
@@ -1508,7 +1505,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     commands = parser.add_subparsers(dest="command", required=True)
-    for name in ("start", "hire", "update", "done", "rename", "file", "snapshot", "sync", "watch", "status", "open", "theme", "names", "repo", "stats", "autostart", "hook"):
+    for name in ("start", "hire", "update", "done", "rename", "file", "sync", "watch", "status", "open", "theme", "names", "repo", "stats", "autostart", "hook"):
         sub = commands.add_parser(name)
         if name == "theme":
             sub.add_argument("name", nargs="?")

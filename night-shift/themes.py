@@ -5,7 +5,7 @@
 
 A theme is a folder of pictures with fixed names. Only pictures and small layout files are
 ever read, and nothing in a theme is run. A file that fails a check is left out, so the
-board shows the default picture in its place. See Themes/README.md.
+board shows the default picture in its place. See docs/Make-a-theme.md.
 """
 import difflib
 import json

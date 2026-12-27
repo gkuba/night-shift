@@ -339,6 +339,7 @@ nav .chans{flex-direction:row;padding:.3rem .6rem .6rem}.chans .chan{max-width:1
 .kind{padding:0 .5rem;min-height:1.6rem;border-radius:5px;font:600 .82rem Inter,system-ui,sans-serif;color:var(--ink);background:#120c22cc;border:1px solid #a78bfa80}.kind:hover{background:#5a3fb8}.kind.guess{border-style:dashed;color:var(--soft)}
 .tasked{margin:.2rem 0 .8rem;font-size:.95rem}.kinds{display:flex;flex-wrap:wrap;gap:.6rem}
 .name p{flex-wrap:wrap}
+.prefs .chan.game{width:auto}.prefs .chan.game .knob{margin:0}
 </style>
 </head>
 <body>
@@ -619,13 +620,13 @@ async function send(id, answer, note = "") {
     let done = true; try { await navigator.clipboard.writeText(text); } catch { done = false; }
     open_(a.chat); reply = { id, told: done ? `Not sent yet: "${text}" is copied. Paste it in the chat that just opened.` : `Not sent yet. Write "${text}" in the chat that just opened.` }; return draw();
   }
-  if (!a || !link) { reply = { id, error: "The live-update service on this computer isn't answering. Use Open in Claude." }; return draw(); }
+  if (!a || !link) { reply = { id, error: "Night Shift's updater isn't answering. Use Open in Claude." }; return draw(); }
   reply = { id, note: reply?.id === id && reply.note, busy: answer }; draw();
   let error = "";
   try {
     const r = await (await fetch(`http://127.0.0.1:${link.port}/`, { method: "POST", body: JSON.stringify({ key: link.key, studio: a.p, name: a.name, session: a.session, asked: a.asked, answer, note }), signal: AbortSignal.timeout(100000) })).json();
     if (!r.ok) error = "Not sent. " + (r.error || "Something changed in the meantime. Look again.");
-  } catch { error = "Not sent. The live-update service on this computer isn't answering."; load("link.js"); }
+  } catch { error = "Not sent. Night Shift's updater isn't answering."; load("link.js"); }
   reply = error ? { id, note: !!note, error } : null; draw(); if (!error) refresh();
 }
 const open_ = url => window.open(url, "_blank", "noopener");
@@ -872,7 +873,7 @@ async function take(value) {
     if (r.name && sel === id) want = { from: id, to: a.p + "/" + r.name };
     if (r.name && who === id) who = null;
     $("choose").close(); follow(); refresh();
-  } catch { load("link.js"); drawChoice("That couldn't be saved. The live-update service on this computer isn't answering. Try again in a moment."); }
+  } catch { load("link.js"); drawChoice("That couldn't be saved. Night Shift's updater isn't answering. Try again in a moment."); }
 }
 /* After a change of character, the panel stays with the same agent. */
 const follow = () => { if (want && A[want.to]) { const to = want.to; want = null; sel = to; draw(); } };
@@ -891,7 +892,7 @@ function settings() {
   const same = f.full === saved.full && (!f.full || f.repo === saved.repo && f.names === saved.names), off = f.busy ? " disabled" : "";
   const copy = copyBox;
   const away = (url, text) => `<a href="${url}" target="_blank" rel="noopener">${text}</a>`;
-  put("theme", `<header><h1>Settings</h1><p>Choose what Night Shift shows, and whether anything leaves this computer.</p></header>${setupList(f)}<section class="prefs"><h2>Where agents report</h2>
+  put("theme", `<header><h1>Settings</h1><p>Choose what Night Shift shows, and whether anything leaves this computer.</p></header>${setupList(f)}${startupBox(f)}<section class="prefs"><h2>Where agents report</h2>
   <div class="modes" role="radiogroup" aria-label="Where agents report"><button role="radio" data-mode="local" aria-checked="${!f.full}"${off}><strong>Only this computer</strong><span>Shows the chats that run here. Nothing is uploaded. In chat, use a thread's title to talk about it.</span></button>
   <button role="radio" data-mode="full" aria-checked="${f.full}"${off}><strong>Full sync</strong><span>Also shows threads from Projects on claude.ai. They report through a repository of yours, a private folder on GitHub.</span></button></div>
   ${f.full ? `${saved.full ? "" : `<ol class="todo"><li>${away("https://github.com/new?name=night-shift-status&visibility=private", "Create a repository on GitHub")}. Choose <b>Private</b> and turn on <b>Add README</b>, then press Create repository.</li><li>On its page, press the green <b>Code</b> button and copy the address shown there.</li><li>Paste the address here and press Save.</li></ol>`}
@@ -905,17 +906,30 @@ function settings() {
 }
 /* What this computer has, and how to get what is missing. */
 const SETUP = [
-  ["python", "Python 3.9 or newer", () => `Get it from <a href="https://www.python.org/downloads/" target="_blank" rel="noopener">python.org</a>.`],
   ["claude", "Claude Code", () => `<a href="https://code.claude.com/docs/en/setup" target="_blank" rel="noopener">Install Claude Code</a>. Your Claude account has to include it.`],
-  ["hooks", "Claude Code tells the board about its chats", () => `Ask Claude Code on this computer to do it: ${copyBox("askHooks", "Set up the Night Shift hooks on this computer, as described under \"Set up by hand\" in https://github.com/gkuba/night-shift. Back up ~/.claude/settings.json first, keep everything already in it, and add no hook twice.")}`],
   ["git", "Git 2.29 or newer", () => `Get it from <a href="https://git-scm.com/downloads" target="_blank" rel="noopener">git-scm.com</a>.`, 1],
   ["author", "Git knows your name", () => `Put your own name and email in these commands and run them in a terminal. They are stored with every change in your repository. ${copyBox("cmdAuthor", 'git config --global user.name "Your name"\ngit config --global user.email "you@example.com"')}`, 1],
   ["reached", "Your repository answers", () => data.repo ? "The last tries failed. Check your connection, and that this computer still has access to the repository." : "Choose Full sync below and save the address of your repository.", 1],
   ["answers", "Claude Code is signed in, for the answer buttons", () => `See "Answer from the board" below.`, 1]];
 const copyBox = (id, text) => `<div class="copy"><pre id="${id}">${esc(text)}</pre><button class="btn go" data-copy="${id}">${form.copied === id ? "Copied" : "Copy"}</button></div>`;
+/* One switch: whether the updater starts when the computer does. */
+function startupBox(f) {
+  const got = f.setup;
+  return `<section class="prefs"><h2>Start with my computer</h2><p>Night Shift updates itself as soon as you open a Claude Code chat on this computer. Turn this on to have it updating right after a restart, before any chat.</p>
+  <div class="opts"><button class="chan game" id="setStartup" role="switch" aria-checked="${!!got?.startup}" aria-label="Start with my computer"${!got || f.starting ? " disabled" : ""}><span class="knob"></span><b>${f.starting ? "Saving…" : !got ? "Checking…" : got.startup ? "On" : "Off"}</b></button></div>${f.startError ? `<p class="wrong" role="alert">${esc(f.startError)}</p>` : ""}</section>`;
+}
+async function toggleStartup() {
+  const f = form, on = !f.setup.startup; Object.assign(f, { starting: true, startError: "" }); draw();
+  try {
+    if (!link) throw 0;
+    const r = await (await fetch(`http://127.0.0.1:${link.port}/`, { method: "POST", body: JSON.stringify({ key: link.key, startup: on }), signal: AbortSignal.timeout(60000) })).json();
+    f.setup.startup = !!r.startup; if (!r.ok) f.startError = r.error || "That couldn't be changed.";
+  } catch { f.startError = "That couldn't be changed. Night Shift's updater isn't answering."; load("link.js"); }
+  f.starting = false; draw();
+}
 function setupList(f) {
   const got = f.setup, items = SETUP.filter(x => f.full || !x[3]), miss = got ? items.filter(x => !got[x[0]]).length : 0;
-  return `<section class="prefs"><h2>Setup check</h2>${!link || f.silent ? `<p class="wrong" role="alert">The live-update service on this computer isn't answering, so nothing can be checked or saved. Restart the computer, or ask Claude Code to start the Night Shift watch service.</p>` : !got ? "<p>Checking this computer…</p>" : `<p>${miss ? `${miss} of ${items.length} still missing${f.full ? " for full sync" : ""}.` : "Everything is in place."}</p><ul class="setup">${items.map(([k, name, help]) => `<li class="${got[k] ? "has" : "lacks"}"><i aria-hidden="true">${got[k] ? "✓" : "!"}</i><div><b>${name}</b>${got[k] ? "" : `<span class="sr"> missing</span><div>${help()}</div>`}</div></li>`).join("")}</ul>`}
+  return `<section class="prefs"><h2>Setup check</h2>${!link || f.silent ? `<p class="wrong" role="alert">Night Shift's updater on this computer isn't answering, so nothing can be checked or saved. Ask Claude Code to open Night Shift, then reload this page.</p>` : !got ? "<p>Checking this computer…</p>" : `<p>${miss ? `${miss} of ${items.length} still missing${f.full ? " for full sync" : ""}.` : "Everything is in place."}</p><ul class="setup">${items.map(([k, name, help]) => `<li class="${got[k] ? "has" : "lacks"}"><i aria-hidden="true">${got[k] ? "✓" : "!"}</i><div><b>${name}</b>${got[k] ? "" : `<span class="sr"> missing</span><div>${help()}</div>`}</div></li>`).join("")}</ul>`}
   <div class="opts"><button class="btn" id="checkSetup"${f.checking ? " disabled" : ""}>${f.checking ? "Checking…" : "Check again"}</button></div></section>`;
 }
 async function checkSign() {
@@ -935,7 +949,7 @@ async function saveSettings() {
     if (!link) throw 0;
     const r = await (await fetch(`http://127.0.0.1:${link.port}/`, { method: "POST", body: JSON.stringify({ key: link.key, ...want }), signal: AbortSignal.timeout(120000) })).json();
     if (r.ok) { f.open = r.public === true; f.repo = want.repo; refresh(); setTimeout(checkSign, 1500); } else { f.error = r.error || "That couldn't be saved."; f.access = !!r.access; if (r.saved) f.repo = want.repo; }
-  } catch { f.error = "That couldn't be saved. The live-update service on this computer isn't answering."; load("link.js"); }
+  } catch { f.error = "That couldn't be saved. Night Shift's updater isn't answering."; load("link.js"); }
   f.busy = false; draw();
 }
 function openSettings() { openTheme(); themed = false; setting = true; form = null; hash(); draw(); $("theme").scrollTop = 0; checkSign(); }
@@ -972,6 +986,7 @@ document.addEventListener("click", e => {
   else if (b.id === "toSettings") openSettings();
   else if (d.mode) { form.full = d.mode === "full"; form.error = ""; draw(); if (form.full) $("repo").focus(); }
   else if (b.id === "saveSettings") saveSettings();
+  else if (b.id === "setStartup") toggleStartup();
   else if (b.id === "checkSign" || b.id === "checkSetup") { form.asked = b.id === "checkSign"; checkSign(); }
   else if (d.copy) navigator.clipboard.writeText($(d.copy).textContent).then(() => { form.copied = d.copy; draw(); }, () => getSelection().selectAllChildren($(d.copy)));
   else if (b.id === "closeChoice") $("choose").close();

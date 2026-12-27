@@ -1,0 +1,113 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "f=\"${CLAUDE_PLUGIN_ROOT}/nightshift.py\"; if [ -z \"$WINDIR\" ]; then exec python3 \"$f\" hook; elif command -v py >/dev/null 2>&1; then exec py -3 \"$f\" hook; else exec python \"$f\" hook; fi"
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "f=\"${CLAUDE_PLUGIN_ROOT}/nightshift.py\"; if [ -z \"$WINDIR\" ]; then exec python3 \"$f\" hook; elif command -v py >/dev/null 2>&1; then exec py -3 \"$f\" hook; else exec python \"$f\" hook; fi",
+            "async": true
+          }
+        ]
+      }
+    ],
+    "SubagentStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "f=\"${CLAUDE_PLUGIN_ROOT}/nightshift.py\"; if [ -z \"$WINDIR\" ]; then exec python3 \"$f\" hook; elif command -v py >/dev/null 2>&1; then exec py -3 \"$f\" hook; else exec python \"$f\" hook; fi",
+            "async": true
+          }
+        ]
+      }
+    ],
+    "SubagentStop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "f=\"${CLAUDE_PLUGIN_ROOT}/nightshift.py\"; if [ -z \"$WINDIR\" ]; then exec python3 \"$f\" hook; elif command -v py >/dev/null 2>&1; then exec py -3 \"$f\" hook; else exec python \"$f\" hook; fi",
+            "async": true
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "f=\"${CLAUDE_PLUGIN_ROOT}/nightshift.py\"; if [ -z \"$WINDIR\" ]; then exec python3 \"$f\" hook; elif command -v py >/dev/null 2>&1; then exec py -3 \"$f\" hook; else exec python \"$f\" hook; fi",
+            "async": true
+          }
+        ]
+      }
+    ],
+    "StopFailure": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "f=\"${CLAUDE_PLUGIN_ROOT}/nightshift.py\"; if [ -z \"$WINDIR\" ]; then exec python3 \"$f\" hook; elif command -v py >/dev/null 2>&1; then exec py -3 \"$f\" hook; else exec python \"$f\" hook; fi",
+            "async": true
+          }
+        ]
+      }
+    ],
+    "Interrupt": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "f=\"${CLAUDE_PLUGIN_ROOT}/nightshift.py\"; if [ -z \"$WINDIR\" ]; then exec python3 \"$f\" hook; elif command -v py >/dev/null 2>&1; then exec py -3 \"$f\" hook; else exec python \"$f\" hook; fi"
+          }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "f=\"${CLAUDE_PLUGIN_ROOT}/nightshift.py\"; if [ -z \"$WINDIR\" ]; then exec python3 \"$f\" hook; elif command -v py >/dev/null 2>&1; then exec py -3 \"$f\" hook; else exec python \"$f\" hook; fi"
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Edit|Write|NotebookEdit|Read|Grep|Glob|Bash|PowerShell|WebSearch|WebFetch",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "f=\"${CLAUDE_PLUGIN_ROOT}/nightshift.py\"; if [ -z \"$WINDIR\" ]; then exec python3 \"$f\" hook; elif command -v py >/dev/null 2>&1; then exec py -3 \"$f\" hook; else exec python \"$f\" hook; fi",
+            "async": true
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "mcp__ccd_sidebar__(list_groups|list_sections|move_sessions)|TodoWrite|TaskCreate|TaskUpdate",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "f=\"${CLAUDE_PLUGIN_ROOT}/nightshift.py\"; if [ -z \"$WINDIR\" ]; then exec python3 \"$f\" hook; elif command -v py >/dev/null 2>&1; then exec py -3 \"$f\" hook; else exec python \"$f\" hook; fi",
+            "async": true
+          }
+        ]
+      }
+    ]
+  }
+}

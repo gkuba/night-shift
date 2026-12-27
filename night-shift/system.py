@@ -109,7 +109,7 @@ def installed(name):
     return bool(shutil.which(name, path=places))
 
 
-# ---------- the watcher on Windows ----------
+# ---------- the watcher ----------
 
 def only_one(home):
     """Make this the one watcher. Returns what to keep open while it runs, or None if another one is running."""
@@ -138,26 +138,3 @@ def windowless():
     """The Python that runs without a console window."""
     quiet = Path(sys.executable).with_name("pythonw.exe")
     return str(quiet) if quiet.exists() else sys.executable
-
-
-def autostart(script, home, on):
-    """Start the watcher now and at every sign-in, or end both. No administrator rights needed."""
-    with winreg.CreateKey(winreg.HKEY_CURRENT_USER, RUN_KEY) as key:
-        line = [windowless(), str(script), "watch"]
-        if on:
-            winreg.SetValueEx(key, RUN_NAME, 0, winreg.REG_SZ, subprocess.list2cmdline(line))
-        else:
-            try:
-                winreg.DeleteValue(key, RUN_NAME)
-            except FileNotFoundError:
-                pass
-    stop_watcher(home)
-    if not on:
-        return
-    how = subprocess.CREATE_NO_WINDOW | subprocess.CREATE_NEW_PROCESS_GROUP
-    more = {"stdin": subprocess.DEVNULL, "stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL, "close_fds": True}
-    try:
-        # Break away, so that it goes on when the program that ran this command closes.
-        subprocess.Popen(line, creationflags=how | subprocess.CREATE_BREAKAWAY_FROM_JOB, **more)
-    except OSError:
-        subprocess.Popen(line, creationflags=how, **more)
