@@ -22,7 +22,7 @@ For the board on one computer:
 
 - Linux or Windows. Windows support is new and hasn't had everyday use yet
 - A Claude account that includes Claude Code, and [Claude Code](https://code.claude.com/docs/en/setup) itself
-- Git, to download it (on Windows, [Git for Windows](https://git-scm.com/downloads))
+- Git 2.29 or newer, to download it (on Windows, [Git for Windows](https://git-scm.com/downloads))
 - Python 3.9 or newer
 - A web browser
 
@@ -30,7 +30,7 @@ For full sync with Projects on claude.ai, also:
 
 - An account that has Projects with Claude Code threads
 - A GitHub account with a private repository for the statuses, connected to Claude
-- Git in version 2.29 or newer, signed in to GitHub, with your name and email set
+- Git signed in to GitHub, with your name and email set
 
 For answer buttons that send straight to a chat, sign in once with `claude auth login`.
 
