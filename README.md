@@ -12,7 +12,6 @@ A board for Claude Code agents that reads like a team chat. Each project has a p
 - `night-shift/STATUS.md`: how threads report, for their repository
 - `night-shift/Themes/`: the painted studios and people, and how to make a theme
 - `night-shift/themes.py`: checks theme folders
-- `IDEAS.md`: nice-to-have list
 
 Board data is kept in `~/.local/share/night-shift`.
 
