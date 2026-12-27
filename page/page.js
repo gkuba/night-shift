@@ -162,10 +162,13 @@ const ORDERS = [["jobs", "Most used"], ["hours", "Most hours"], ["level", "Highe
 const person = name => data.stats?.people?.[name.split(" ")[0]];
 const hours = h => h >= 10 ? `${Math.round(h)}h` : `${h}h`;
 const bars = p => `<div class="skills">${SKILLS.map(([k, t]) => [t, ...p.skills[k]]).sort((a, b) => b[1] - a[1] || b[2] - a[2]).map(([t, l, x]) => `<span>${t}</span><span class="track"><i style="width:${l ? Math.max(x, 4) : 0}%"></i></span><span>${l ? "Lv " + l : "none"}</span>`).join("")}</div>`;
+/* Where a character has worked, behind "Show more". It stays open while that character is looked at. */
+let more = "";
+const worked = (p, name) => { const open = more === name; return `<button class="link-btn more" data-more="${esc(name)}" aria-expanded="${open}">${open ? "Show less" : "Show more"}</button>${open ? `<h4>Projects, most hours first</h4><ol class="worked">${(p.projects || []).map(([t, h, j, f]) => `<li><b>${esc(t || "Project not recorded")}</b><span>${hours(h)}</span><span>${plural(j, "job", "jobs")}</span><span>${f} finished</span></li>`).join("")}</ol>` : ""}`; };
 function statsBlock(a) {
   const p = person(a.name); if (!p) return "";
   return `<section class="sheet"><h3>${esc(a.name.split(" ")[0])}, all projects</h3><p class="rank"><b>Level ${p.level} ${esc(p.title)}</b>${game ? `<em>${esc(p.mood)}</em>` : ""}</p><span class="track" title="${p.next}% of the way to level ${p.level + 1}"><i style="width:${p.next}%"></i></span>
-  <div class="three-nums"><span><b>${p.jobs}</b>${p.jobs === 1 ? "job" : "jobs"}</span><span><b>${hours(p.hours)}</b>worked</span><span><b>${p.finished}</b>finished</span></div>${bars(p)}${game && p.badges.length ? `<div class="badges">${p.badges.map(b => `<span>${esc(b)}</span>`).join("")}</div>` : ""}</section>`;
+  <div class="three-nums"><span><b>${p.jobs}</b>${p.jobs === 1 ? "job" : "jobs"}</span><span><b>${hours(p.hours)}</b>worked</span><span><b>${p.finished}</b>finished</span></div>${bars(p)}${game && p.badges.length ? `<div class="badges">${p.badges.map(b => `<span>${esc(b)}</span>`).join("")}</div>` : ""}${worked(p, a.name.split(" ")[0])}</section>`;
 }
 /* For choosing a character: what they are best at, and who is best at one kind of work. */
 let skill = "";
@@ -589,6 +592,7 @@ document.addEventListener("click", e => {
   else if (d.pane) { pane = d.pane; side(); }
   else if (d.skill !== undefined) { skill = d.skill; drawChoice(); }
   else if (d.order) { order = d.order; drawChoice(); }
+  else if (d.more) { more = more === d.more ? "" : d.more; draw(); }
   else if (b.id === "toSettings") openSettings();
   else if (d.mode) { form.full = d.mode === "full"; form.error = ""; draw(); if (form.full) $("repo").focus(); }
   else if (b.id === "saveSettings") saveSettings();

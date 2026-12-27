@@ -99,6 +99,27 @@ def gathered(ledger, only=None):
     return people
 
 
+def project_of(job, rec):
+    """The studio a job was done in. A cloud job's key names it, for jobs recorded before this was kept."""
+    session = job.split("|", 1)[0]
+    return rec.get("project") or (session[6:] if session.startswith("cloud:") else "")
+
+
+def projects(ledger, names):
+    """For each character, what it did in each project: [project, hours, jobs, finished], most hours first."""
+    found = {}
+    for job, rec in ledger["jobs"].items():
+        studio = project_of(job, rec)
+        for name, got in rec["got"].items():
+            row = found.setdefault(name, {}).setdefault(studio, [0, 0, 0])
+            row[0] += sum(got["seconds"].values())
+            row[1] += 1
+            row[2] += sum(got["finished"].values())
+    return {name: [[names.get(s, s), round(seconds / 3600, 1), jobs, done]
+                   for s, (seconds, jobs, done) in sorted(rows.items(), key=lambda r: r[1], reverse=True)]
+            for name, rows in found.items()}
+
+
 def level(xp):
     """Level 2 at 20 points, then each level asks 20 more than the one before."""
     n = 1
@@ -190,10 +211,13 @@ def job_of(agent):
 def observe(ledger, data):
     """Look over every agent on the board."""
     for studio in data["studios"]:
+        # Kept, so that a project is still named after its studio has left the board.
+        ledger.setdefault("projects", {})[studio["id"]] = studio["name"]
         for agent in studio["agents"]:
             name = character(agent["name"])
             if name:
                 see(ledger, job_of(agent), name, agent, studio["id"])
+                ledger["jobs"][job_of(agent)]["project"] = studio["id"]
 
 
 def mood(who, working, now):
@@ -220,6 +244,7 @@ def summary(ledger, data, now=None):
     now = now or datetime.now(timezone.utc).timestamp()
     busy = {character(a["name"]) for s in data["studios"] for a in s["agents"] if a["status"] == "working"}
     people = {}
+    worked = projects(ledger, ledger.get("projects", {}))
     for name, who in gathered(ledger).items():
         xp = total(who)
         best = max(KINDS, key=lambda k: points(who, k))
@@ -233,5 +258,5 @@ def summary(ledger, data, now=None):
         people[name] = {"jobs": who["jobs"], "hours": round(sum(who["seconds"].values()) / 3600, 1),
                         "finished": sum(who["finished"].values()), "level": n, "next": int((xp - low) / (high - low) * 100),
                         "title": TITLES[best] if points(who, best) else "Newcomer", "skills": skills,
-                        "mood": mood(who, name in busy, now), "badges": badges(who)}
+                        "mood": mood(who, name in busy, now), "badges": badges(who), "projects": worked[name]}
     return {"people": people, "ups": ledger["ups"][-10:]}

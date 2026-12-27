@@ -167,7 +167,7 @@ Put a square picture named `icon.png` in the board's data folder. It replaces th
 
 ## Character stats
 
-Every character earns from its work, in every project: jobs, hours worked, finished posts, five skills and a level. The agent panel shows them. **Studio game** in the sidebar, off to begin with, adds moods, badges, level-ups in the chat and a Roster that ranks everyone.
+Every character earns from its work, in every project: jobs, hours worked, finished posts, five skills and a level. The agent panel shows them, with the projects behind **Show more**. **Studio game** in the sidebar, off to begin with, adds moods, badges, level-ups in the chat and a Roster that ranks everyone.
 
 Each task counts as one of the five skills: what was picked on the board, else what the agent reported or was seen doing, else a guess from its title, which the board marks with a question mark. Click it to correct it. What a character earned stays with it. After a change of character, only new work counts for the new one. Hours are an estimate: the time between updates while an agent is working, leaving out silences over 45 minutes.
 
