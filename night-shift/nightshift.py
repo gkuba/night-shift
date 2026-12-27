@@ -314,6 +314,8 @@ class Board:
                 agent.pop("was", None)
                 agent.pop("kind", None)
                 agent.pop("chosen", None)
+                agent.pop("sorted", None)
+                agent.pop("filed", None)
                 set_progress(agent, [], {})
             else:
                 agent = self.add(studio, session, "Lead", task or "New task")
@@ -469,8 +471,11 @@ def sidebar(event):
         name = groups.get(given.get("section_id") or given.get("group_id"))
         if name and me & set(given.get("session_ids") or []):
             with Board() as board:
-                board.lead(event["session_id"], event["cwd"])
-                if board.of_session(event["session_id"])["kind"] == "category":
+                lead = board.lead(event["session_id"], event["cwd"])
+                # A chat in a project's folder stays there. One that the board only sorted there follows the sidebar.
+                if board.of_session(event["session_id"])["kind"] == "category" or lead.get("sorted"):
+                    lead["filed"] = True
+                    lead.pop("sorted", None)
                     move(board, event["session_id"], name)
                 board.save()
 
@@ -505,11 +510,12 @@ def doing(tool, given):
             "WebFetch": "Reading a web page"}.get(tool, "")
 
 
-def project_of(tool, given):
-    """The project folder a tool call changes or runs in, if it names one."""
+def project_of(tool, given, cwd):
+    """The project folder a tool call works in, if there is one. Only reading there or naming it doesn't count."""
     if tool in ("Edit", "Write", "NotebookEdit"):
         text = str(given.get("file_path") or given.get("notebook_path") or "")
-    elif tool in ("Bash", "PowerShell"):
+    elif tool in ("Bash", "PowerShell") and Path(cwd or "/") == PROJECTS:
+        # A chat opened on the folder of all projects goes into the one it works on. A general chat only looks in.
         home = f"{Path.home().as_posix()}/"
         text = str(given.get("command") or "").replace("\\ ", " ").replace("~/", home).replace("$HOME/", home)
     else:
@@ -521,7 +527,8 @@ def project_of(tool, given):
     if not PROJECTS.is_dir():
         return None
     folders = sorted((f.name for f in PROJECTS.iterdir() if f.is_dir()), key=len, reverse=True)
-    return next((f for f in folders if re.search(re.escape(f"{projects}/{f}") + r"(?![\w.-])", text, flags)), None)
+    into = "" if tool in ("Edit", "Write", "NotebookEdit") else r"(?:\bcd|\bpushd|-C|\bSet-Location)\s+[\"']?"
+    return next((f for f in folders if re.search(into + re.escape(f"{projects}/{f}") + r"(?![\w.-])", text, flags)), None)
 
 
 def mine(board, event):
@@ -543,15 +550,19 @@ def working_on(event):
         return
     text = doing(tool, given)
     recent = (datetime.now(timezone.utc) - timedelta(seconds=FRESH)).isoformat(timespec="milliseconds")
-    project = project_of(tool, given)
+    project = project_of(tool, given, event.get("cwd"))
 
     def new_kind(agent):
         return agent.get("activity") != kind and (replace or not agent.get("activity"))
 
+    def mine_lead(board):
+        return next((a for s in board.data["studios"] for a in s["agents"]
+                     if a["session"] == event["session_id"] and a["role"] == "Lead"), {})
+
     def homeless(board):
         # A chat started outside any project joins the first project it works on.
         studio = board.of_session(event["session_id"])
-        return project and studio and studio["id"] == "misc"
+        return project and studio and studio["id"] == "misc" and not mine_lead(board).get("filed")
 
     def news(board):
         agent = mine(board, event)
@@ -570,6 +581,7 @@ def working_on(event):
                 agent["doing"] = text
             agent["touched"] = now()
             if homeless(board):
+                mine_lead(board)["sorted"] = True
                 move(board, event["session_id"], project)
             board.save()
 
@@ -1464,6 +1476,10 @@ def run(args):
                 print(f'{desk:02} {a["status"]:7} {a["name"]} ({a["role"]}{was}): {a["assignment"]}')
             return
         if args.command == "file":
+            for a in studio["agents"]:
+                if a["session"] == session and a["role"] == "Lead":
+                    a["filed"] = True
+                    a.pop("sorted", None)
             move(board, session, args.text)
         elif args.command == "hire":
             agent = board.add(studio, session, args.who, args.text)
