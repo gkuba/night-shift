@@ -26,7 +26,7 @@ Click an agent, then the pencil beside its name, and pick another character. It 
 
 ## Character stats
 
-Characters earn jobs, hours, finished posts, five skills and a level from their work. **Studio game** in the sidebar, off to begin with, adds moods, badges and a roster that ranks everyone. Stats stay when old tasks leave the board.
+Characters earn jobs, hours, finished posts, five skills and a level from their work, plus moods and badges. **Roster** in the sidebar ranks everyone. Stats stay when old tasks leave the board.
 
 ## Updates
 

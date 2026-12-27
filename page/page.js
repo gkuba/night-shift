@@ -7,7 +7,6 @@ const I = { x: svg('<path d="M6 6l12 12M18 6 6 18"/>'), pin: svg('<path d="M6 10
   edit: svg('<path d="M4 20h4L19 9l-4-4L4 16zM13 7l4 4"/>'),
   gear: svg('<circle cx="12" cy="12" r="3.2"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/>'),
   home: svg('<path d="m4 11 8-7 8 7v9h-5v-6H9v6H4z"/>'), list: svg('<path d="M9 7h11M9 12h11M9 17h11M4.5 7h.01M4.5 12h.01M4.5 17h.01"/>'), left: svg('<path d="m14.5 6-6 6 6 6"/>'), right: svg('<path d="m9.5 6 6 6-6 6"/>'),
-  spark: svg('<path d="M12 3l2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2z"/>'),
   file: svg('<path d="M6 3h8l4 4v14H6zM9 12h6M9 16h6"/>') };
 const WORD = { working: "Working", waiting: "Waiting on you", done: "Done", quiet: "No recent update" };
 const STATE = { ask: "waiting", done: "done", work: "working" };
@@ -154,8 +153,7 @@ function putList(box, items) {
 }
 
 /* ---------- the characters' stats ---------- */
-/* stats.py counts them. The game is what comes on top of the plain numbers, and it starts switched off. */
-let game = false; try { game = JSON.parse(localStorage.getItem("night-shift-game")) === true; } catch {}
+/* stats.py counts them. */
 let order = "jobs", pane = "work";   /* the agent panel's tab */
 const SKILLS = [["art", "Art"], ["coding", "Coding"], ["writing", "Writing"], ["research", "Research"], ["testing", "Testing"]];
 const ORDERS = [["jobs", "Most used"], ["hours", "Most hours"], ["level", "Highest level"]];
@@ -170,8 +168,8 @@ const BADGES = { "Clocked In": "Finished a first piece of work", "Closer": "Fini
 const badge = (b, stop) => `<span data-tip="${esc(BADGES[b] || b)}"${stop ? ` tabindex="0" aria-label="${esc(`${b}: ${BADGES[b] || b}`)}"` : ""}>${esc(b)}</span>`;
 function statsBlock(a) {
   const p = person(a.name); if (!p) return "";
-  return `<section class="sheet"><h3>${esc(a.name.split(" ")[0])}, all projects</h3><p class="rank"><b>Level ${p.level} ${esc(p.title)}</b>${game ? `<em>${esc(p.mood)}</em>` : ""}</p><span class="track" title="${p.next}% of the way to level ${p.level + 1}"><i style="width:${p.next}%"></i></span>
-  <div class="three-nums"><span><b>${p.jobs}</b>${p.jobs === 1 ? "job" : "jobs"}</span><span><b>${hours(p.hours)}</b>worked</span><span><b>${p.finished}</b>finished</span></div>${bars(p)}${game && p.badges.length ? `<div class="badges">${p.badges.map(b => badge(b, true)).join("")}</div>` : ""}${worked(p, a.name.split(" ")[0])}</section>`;
+  return `<section class="sheet"><h3>${esc(a.name.split(" ")[0])}, all projects</h3><p class="rank"><b>Level ${p.level} ${esc(p.title)}</b><em>${esc(p.mood)}</em></p><span class="track" title="${p.next}% of the way to level ${p.level + 1}"><i style="width:${p.next}%"></i></span>
+  <div class="three-nums"><span><b>${p.jobs}</b>${p.jobs === 1 ? "job" : "jobs"}</span><span><b>${hours(p.hours)}</b>worked</span><span><b>${p.finished}</b>finished</span></div>${bars(p)}${p.badges.length ? `<div class="badges">${p.badges.map(b => badge(b, true)).join("")}</div>` : ""}${worked(p, a.name.split(" ")[0])}</section>`;
 }
 /* For choosing a character: what they are best at, and who is best at one kind of work. */
 let skill = "";
@@ -183,9 +181,9 @@ const skillOf = name => { const p = person(name); return p && skill ? p.skills[s
 /* The same figures as the Stats tab, the five skills in one order so the cards can be compared down a column. */
 const earned = name => {
   const p = person(name), l = p ? p.level : 0, next = p ? p.next : 0;
-  return `<span class="full${p ? "" : " new-face"}"><span class="rank"><em>${p ? `Level ${l} ${esc(p.title)}` : "No work yet"}</em>${p && game ? `<i>${esc(p.mood)}</i>` : ""}</span><span class="track"${p ? ` title="${next}% of the way to level ${l + 1}"` : ""}><i style="width:${next}%"></i></span>
+  return `<span class="full${p ? "" : " new-face"}"><span class="rank"><em>${p ? `Level ${l} ${esc(p.title)}` : "No work yet"}</em>${p ? `<i>${esc(p.mood)}</i>` : ""}</span><span class="track"${p ? ` title="${next}% of the way to level ${l + 1}"` : ""}><i style="width:${next}%"></i></span>
   <span class="counts"><span><b>${p ? p.jobs : 0}</b> ${p?.jobs === 1 ? "job" : "jobs"}</span><span><b>${hours(p ? p.hours : 0)}</b> worked</span><span><b>${p ? p.finished : 0}</b> finished</span></span>
-  <span class="skills">${SKILLS.map(([k, t]) => { const [lv, x] = p ? p.skills[k] : [0, 0], on = skill === k ? ' class="on"' : ""; return `<span${on}>${t}</span><span class="track"><i style="width:${lv ? Math.max(x, 4) : 0}%"></i></span><span${on}>${lv ? "Lv " + lv : "none"}</span>`; }).join("")}</span>${p && game && p.badges.length ? `<span class="badges">${p.badges.map(b => badge(b)).join("")}</span>` : ""}</span>`;
+  <span class="skills">${SKILLS.map(([k, t]) => { const [lv, x] = p ? p.skills[k] : [0, 0], on = skill === k ? ' class="on"' : ""; return `<span${on}>${t}</span><span class="track"><i style="width:${lv ? Math.max(x, 4) : 0}%"></i></span><span${on}>${lv ? "Lv " + lv : "none"}</span>`; }).join("")}</span>${p && p.badges.length ? `<span class="badges">${p.badges.map(b => badge(b)).join("")}</span>` : ""}</span>`;
 };
 /* Best at the chosen kind of work first, then by level. Those without any come last, in their usual order. */
 const ranked = cast => [...cast].sort((a, b) => {
@@ -202,7 +200,7 @@ function rosterRows() {
 function rail() {
   const row = p => { const w = n(p, "waiting"), k = n(p, "working"); return `<button class="chan" data-p="${esc(p)}" aria-current="${!themed && !setting && proj === p}">${p === "all" ? I.home + "<b>Overview</b>" : `${dot(k ? "working" : w ? "waiting" : n(p, "quiet") ? "quiet" : "done")}<b>${esc(P[p])}</b>${w ? `<em title="${w} waiting on you">${w}</em>` : ""}`}</button>`; };
   const of = kind => Object.keys(P).filter(p => KIND[p] === kind).map(row).join(""), chats = of("category");
-  put("chans", row("all") + "<h2>Projects</h2>" + of("project") + (chats && "<h2>Other chats</h2>" + chats) + `<h2>Board</h2><button class="chan" id="toTheme" aria-current="${themed}">${I.theme}<b>Theme</b></button><button class="chan" id="toSettings" aria-current="${setting}">${I.gear}<b>Settings</b></button>${game ? `<button class="chan" id="toRoster">${I.list}<b>Roster</b></button>` : ""}<button class="chan game" id="toGame" role="switch" aria-checked="${game}">${I.spark}<b>Studio game</b><span class="knob"></span></button>`);
+  put("chans", row("all") + "<h2>Projects</h2>" + of("project") + (chats && "<h2>Other chats</h2>" + chats) + `<h2>Board</h2><button class="chan" id="toTheme" aria-current="${themed}">${I.theme}<b>Theme</b></button><button class="chan" id="toSettings" aria-current="${setting}">${I.gear}<b>Settings</b></button><button class="chan" id="toRoster">${I.list}<b>Roster</b></button>`);
   const newest = cloud => Math.max(0, ...team("all").filter(a => a.cloud === cloud).map(a => a.touched)), line = (t, name) => `<p class="${t && minutes(t) < QUIET ? "working" : "quiet"}">${dot("")}${name}<time>${t ? ago(t) : "nothing yet"}</time></p>`;
   put("link", line(newest(false), "Your computer") + (data.repo ? line(newest(true), "Cloud projects") : "") + (data.trouble ? `<p class="stuck">Cloud updates haven't loaded since ${clock(data.trouble)}</p>` : ""));
   const bad = looks?.themes[looks.active]?.problems || []; $("problems").hidden = !bad.length;
@@ -269,7 +267,7 @@ function feed() {
     const s = STATE[m.kind], ask = m.kind === "ask" && !m.old;
     out.push([m.k, `<article class="msg ${s}${ask ? " ask" : ""}${lit(m.a)}" data-by="${esc(m.a.id)}" id="m${m.k}">${av(m.a)}<div><div class="who"><button data-a="${esc(m.a.id)}"><b>${esc(m.a.name)}</b></button><span class="state"${m.old ? ' style="color:var(--soft)"' : ""}>${m.kind === "ask" ? m.old ? "Asked" : "Waiting on you" : m.kind === "done" ? "Finished" : "Working"}</span>${place(m.a)}</div><div class="bubble">${ask ? `<small class="needs">${need(m.a)}</small>` : ""}<span>${esc(m.text)}</span>${shots(m)}${files(m)}${ask ? `${m.a.ask.text && m.a.ask.text !== m.text ? `<p class="q">${esc(m.a.ask.text)}</p>` : ""}${answers(m.a)}` : ""}</div></div><div class="meta"><time>${clock(m.t)}</time></div></article>`]);
   });
-  if (game && !q && tab === "all" && !who) {
+  if (!q && tab === "all" && !who) {
     /* A new level is told where it was earned, among the posts of that time. */
     const from = shown.length < hits.length && shown[0] ? shown[0].t : 0;
     for (const u of data.stats?.ups || []) {
@@ -603,7 +601,6 @@ addEventListener("visibilitychange", () => { if (document.hidden) looked(); }); 
 document.addEventListener("click", e => {
   const b = e.target.closest("button"); if (!$("list").hidden && !e.target.closest(".pins") || b && b.dataset.k) list(0); if (!b) return; const d = b.dataset;
   if (b.id === "toTheme") openTheme();
-  else if (b.id === "toGame") { game = !game; store("night-shift-game", game); draw(); }
   else if (b.id === "toRoster") chooser("roster");
   else if (d.pane) { pane = d.pane; side(); }
   else if (d.skill !== undefined) { skill = d.skill; drawChoice(); }
