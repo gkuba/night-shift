@@ -103,7 +103,7 @@ svg{width:1.15rem;height:1.15rem;fill:none;stroke:currentColor;stroke-width:1.8;
 .shot img{display:block;width:100%;aspect-ratio:16/7.6;object-fit:cover;object-position:top}
 .shot:hover{border-color:#c9b3ff}
 .foot{flex:none;display:grid;gap:.6rem;padding:.9rem 1.15rem;border-top:1px solid var(--line);color:var(--soft);font-size:.875rem}
-.none{padding:4rem 1rem;text-align:center;color:var(--soft)}
+.none{padding:4rem 1rem;text-align:center;color:var(--soft)}.rows>.none{padding:.4rem .65rem 1rem;text-align:left}
 /* agent panel */
 .face{position:relative;flex:none;height:clamp(16rem,36vh,21.5rem);overflow:hidden}
 .face img{width:100%;height:100%;object-fit:cover;object-position:50% 12%}
@@ -662,8 +662,9 @@ function bottom() { const f = $("feed"), end = () => { f.style.scrollBehavior = 
 let stick = true;
 function side() {
   if (!sel) {
-    const R = ["waiting", "working", "quiet", "done"], rows = team(proj).sort((p, q) => R.indexOf(p.state) - R.indexOf(q.state) || q.touched - p.touched), few = every ? rows : rows.slice(0, 6);
-    put("side", `<div class="team"><h2>${proj === "all" ? "Everyone" : "Agents"}</h2><small>${rows.length}</small><button class="x" id="hideSide" aria-label="Close">${I.x}</button></div><div class="rows">${few.map(a => `<button class="row ${a.state}" data-a="${esc(a.id)}">${av(a)}<span><span class="top">${dot(a.state)}<b>${a.state === "quiet" ? "Quiet" : WORD[a.state]}</b><time>${a.state === "done" ? clock(a.touched) : ago(a.touched)}</time></span><strong>${esc(a.now || (a.state === "waiting" && lastOf(a) ? lastOf(a).title : a.task))}</strong>${a.state === "done" ? "" : meter(a)}<span class="top">${esc(a.name)}${kindName(a) ? ", " + kindName(a) : ""}${proj === "all" ? ", " + esc(P[a.p]) : a.seat >= 0 && floors(proj) > 1 ? ", floor " + (level(a) + 1) : ""}</span></span></button>`).join("")}${rows.length > 6 ? `<button class="more-btn" id="every">${every ? "Show fewer" : `Show all ${rows.length}`}</button>` : ""}</div>`);
+    const R = ["waiting", "working", "quiet", "done"], rows = team(proj).sort((p, q) => R.indexOf(p.state) - R.indexOf(q.state) || q.touched - p.touched), done = rows.filter(a => a.state === "done"), active = rows.filter(a => a.state !== "done");
+    const list = some => some.map(a => `<button class="row ${a.state}" data-a="${esc(a.id)}">${av(a)}<span><span class="top">${dot(a.state)}<b>${a.state === "quiet" ? "Quiet" : WORD[a.state]}</b><time>${a.state === "done" ? clock(a.touched) : ago(a.touched)}</time></span><strong>${esc(a.now || (a.state === "waiting" && lastOf(a) ? lastOf(a).title : a.task))}</strong>${a.state === "done" ? "" : meter(a)}<span class="top">${esc(a.name)}${kindName(a) ? ", " + kindName(a) : ""}${proj === "all" ? ", " + esc(P[a.p]) : a.seat >= 0 && floors(proj) > 1 ? ", floor " + (level(a) + 1) : ""}</span></span></button>`).join("");
+    put("side", `<div class="team"><h2>${proj === "all" ? "Everyone" : "Agents"}</h2><small>${active.length}</small><button class="x" id="hideSide" aria-label="Close">${I.x}</button></div><div class="rows">${list(active) || '<p class="none">Nobody is active right now.</p>'}${done.length ? `<button class="more-btn" id="every" aria-expanded="${every}">${every ? "Hide done" : "Show all done"}</button>${every ? list(done) : ""}` : ""}</div>`);
     return;
   }
   const a = A[sel], sheet = statsBlock(a), tab = sheet ? pane : "work", key = sel + " " + tab, box = document.querySelector("#side .info"), top = last.who === key && box ? box.scrollTop : 0;
@@ -1038,7 +1039,7 @@ addEventListener("hashchange", () => { if (location.hash === "#/theme") { if (!t
 /* After an update the board has a newer page than the one that is open. As often as chosen in Settings, the page
    looks for that and reloads itself, but not while that would lose something: typed text, an open panel or window,
    or a setting not yet saved. Then it waits until that is closed. Once per version, so that it can't loop. */
-const VERSION = "8f6ae2a259e0", PRESETS = [1, 5, 30, 60];   /* minutes */
+const VERSION = "f1695af48c5a", PRESETS = [1, 5, 30, 60];   /* minutes */
 let auto = { on: true, every: 1, custom: false }; try { auto = { ...auto, ...JSON.parse(localStorage.getItem("night-shift-reload")) }; } catch {}
 let checked = Date.now();
 function renew() {
