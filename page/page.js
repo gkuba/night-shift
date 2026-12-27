@@ -174,10 +174,12 @@ const KIND_NAME = Object.fromEntries(SKILLS), kindName = a => KIND_NAME[a.catego
 const taskKind = a => { const [k, how] = a.category; return !k ? "The board can't tell what kind of task this is." : how === "guess" ? `This looks like ${k === "art" ? "an" : "a"} ${KIND_NAME[k]} task, guessed from its title.` : `This is ${k === "art" ? "an" : "a"} ${KIND_NAME[k]} task.`; };
 const kindButton = a => `<button class="kind${a.category[1] === "guess" ? " guess" : ""}" data-kinds="${esc(a.id)}" title="${esc(taskKind(a))} Click to change it." aria-label="${esc(taskKind(a))} Change it">${kindName(a) ? kindName(a) + (a.category[1] === "guess" ? "?" : "") : "Set category"}</button>`;
 const skillOf = name => { const p = person(name); return p && skill ? p.skills[skill] : [0, 0]; };
+/* The same figures as the Stats tab, the five skills in one order so the cards can be compared down a column. */
 const earned = name => {
-  const p = person(name); if (!p) return '<em class="new-face">No work yet</em>';
-  const [l] = skillOf(name), t = (SKILLS.find(([k]) => k === skill) || [])[1];
-  return `<em>Level ${p.level} ${esc(p.title)}</em>${skill ? `<em class="in">${l ? `${t} Lv ${l}` : `No ${t.toLowerCase()} yet`}</em>` : ""}`;
+  const p = person(name), l = p ? p.level : 0, next = p ? p.next : 0;
+  return `<span class="full${p ? "" : " new-face"}"><span class="rank"><em>${p ? `Level ${l} ${esc(p.title)}` : "No work yet"}</em>${p && game ? `<i>${esc(p.mood)}</i>` : ""}</span><span class="track"${p ? ` title="${next}% of the way to level ${l + 1}"` : ""}><i style="width:${next}%"></i></span>
+  <span class="counts"><span><b>${p ? p.jobs : 0}</b> ${p?.jobs === 1 ? "job" : "jobs"}</span><span><b>${hours(p ? p.hours : 0)}</b> worked</span><span><b>${p ? p.finished : 0}</b> finished</span></span>
+  <span class="skills">${SKILLS.map(([k, t]) => { const [lv, x] = p ? p.skills[k] : [0, 0], on = skill === k ? ' class="on"' : ""; return `<span${on}>${t}</span><span class="track"><i style="width:${lv ? Math.max(x, 4) : 0}%"></i></span><span${on}>${lv ? "Lv " + lv : "none"}</span>`; }).join("")}</span>${p && game && p.badges.length ? `<span class="badges">${p.badges.map(b => `<span>${esc(b)}</span>`).join("")}</span>` : ""}</span>`;
 };
 /* Best at the chosen kind of work first, then by level. Those without any come last, in their usual order. */
 const ranked = cast => [...cast].sort((a, b) => {
@@ -461,9 +463,9 @@ function drawChoice(note = "") {
     put("choose", `<header><div><h2>Roster</h2><p>What each character has earned, in every project.</p></div>${close}</header><div class="sorts">${ORDERS.map(([k, t]) => `<button class="tab" data-order="${k}" aria-pressed="${order === k}">${t}</button>`).join("")}</div><ol class="roster">${rosterRows()}</ol>`);
   } else if (kind === "cast") {
     const a = A[id], used = users(), now = look(a);
-    put("choose", `<header><div><h2>Choose a character for ${esc(a.name)}</h2><p>Past tasks and posts change along, but earned stats stay. Someone already taken swaps places.</p></div>${close}</header>${say}<p class="tasked">${esc(taskKind(a))} <button class="link-btn" data-kinds="${esc(a.id)}">Change${I.edit}</button></p><div class="sorts"><span>Best at</span>${[["", "Anything"], ...SKILLS].map(([k, t]) => `<button class="tab" data-skill="${k}" aria-pressed="${skill === k}">${t}</button>`).join("")}</div><div class="faces-grid">${ranked(CAST).map(c => {
-      const name = PEOPLE.find(n => n.toLowerCase() === c), who = (used[c] || []).filter(x => x !== a)[0], t = c === now ? "Now" : who ? `Swap, in ${esc(P[who.p])}` : "Free";
-      return `<button data-take="${name}" aria-current="${c === now}"><img src="${pic(c + "-face")}" alt=""><b>${name}</b>${earned(name)}<small class="${t === "Free" ? "free" : ""}">${t}</small></button>`;
+    put("choose", `<header><div><h2>Choose a character for ${esc(a.name)}</h2><p>Past tasks and posts change along, but earned stats stay. Picking someone another agent has swaps the two.</p></div>${close}</header>${say}<p class="tasked">${esc(taskKind(a))} <button class="link-btn" data-kinds="${esc(a.id)}">Change${I.edit}</button></p><div class="sorts"><span>Best at</span>${[["", "Anything"], ...SKILLS].map(([k, t]) => `<button class="tab" data-skill="${k}" aria-pressed="${skill === k}">${t}</button>`).join("")}</div><div class="faces-grid">${ranked(CAST).map(c => {
+      const name = PEOPLE.find(n => n.toLowerCase() === c), on = [...new Set((used[c] || []).filter(x => x.state !== "done").map(x => P[x.p]))];
+      return `<button data-take="${name}" aria-current="${c === now}"><span class="who"><img src="${pic(c + "-face")}" alt=""><b>${name}</b>${c === now ? "<small>Now</small>" : ""}</span>${earned(name)}<span class="on-project">Project: <b>${on.length ? esc(on.join(", ")) : "none"}</b></span></button>`;
     }).join("")}</div>`);
   } else {
     const now = room(id);

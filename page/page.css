@@ -310,7 +310,16 @@ nav .chans{flex-direction:row;padding:.3rem .6rem .6rem}.chans .chan{max-width:1
 .panes button{min-height:2rem;padding:0 .7rem;border-radius:6px;font:600 .85rem Inter,system-ui,sans-serif;letter-spacing:0;color:var(--soft)}.panes button:hover{color:var(--ink)}.panes button[aria-pressed=true]{background:#6a49d6;color:#fff}
 /* what each one is good at, in the character list */
 .sorts>span{align-self:center;margin-right:.3rem;font-size:.9rem;color:var(--soft)}
-.faces-grid em{display:block;padding:0 .3rem;font-style:normal;font-size:.85rem;font-weight:600;color:#c9b5ff}.faces-grid em.in{font-weight:500;color:var(--ink)}.faces-grid em.new-face{font-weight:500;color:var(--dim)}
+#choose.for-cast{width:min(94vw,72rem)}.faces-grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,19.5rem),1fr))}
+.faces-grid button{flex-flow:row wrap;align-items:flex-start;gap:.6rem;padding:.5rem .7rem .6rem .5rem}.faces-grid .who{flex:none;width:6.6rem}.faces-grid .who b,.faces-grid .who small{padding:0 .15rem}
+.on-project{flex:0 0 100%;padding:.4rem .15rem 0;margin-top:auto;border-top:1px solid #ffffff14;font-size:.85rem;color:var(--soft);overflow-wrap:anywhere}.on-project b{font-weight:600;color:var(--ink)}
+.faces-grid .full b,.faces-grid .on-project b{display:inline;margin:0;padding:0}
+.full{display:block;flex:1;min-width:0;font-variant-numeric:tabular-nums}.full>span{margin-bottom:.4rem}.full>span:last-child{margin-bottom:0}.full .rank{display:flex;justify-content:space-between;gap:.5rem;font-size:.9rem;margin-bottom:.25rem}.full .rank em{font-style:normal;font-weight:600;color:#c9b5ff}.full .rank i{font-style:normal;color:var(--soft);font-size:.82rem}
+.full .counts{display:grid;grid-template-columns:repeat(3,1fr);font-size:.76rem;line-height:1.25;color:var(--soft)}.full .counts b{display:block !important;color:var(--ink);font-size:1rem}
+.full .counts>span{display:block}
+.full .skills{grid-template-columns:4.6rem minmax(0,1fr) 2.5rem;gap:.12rem .5rem;font-size:.8rem;color:var(--soft)}.full .skills>.on{color:var(--ink);font-weight:700}.full .badges{gap:.25rem}.full .badges span{font-size:.72rem;padding:0 .4rem}
+.full.new-face .rank em{font-weight:500;color:var(--dim)}.full.new-face .counts,.full.new-face .counts b,.full.new-face .skills{color:var(--dim)}
+@media(max-width:420px){.faces-grid .who{width:5rem}}
 /* the kind of task, by the status */
 .kind{padding:0 .5rem;min-height:1.6rem;border-radius:5px;font:600 .82rem Inter,system-ui,sans-serif;color:var(--ink);background:#120c22cc;border:1px solid #a78bfa80}.kind:hover{background:#5a3fb8}.kind.guess{border-style:dashed;color:var(--soft)}
 .tasked{margin:.2rem 0 .8rem;font-size:.95rem}.kinds{display:flex;flex-wrap:wrap;gap:.6rem}
