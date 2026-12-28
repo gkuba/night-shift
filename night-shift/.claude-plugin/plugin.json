@@ -1,6 +1,6 @@
 {
   "name": "night-shift",
-  "description": "A board for your Claude Code agents",
+  "description": "All your Claude agents, cloud and local, in one chat you can follow",
   "author": {"name": "gkuba"},
   "repository": "https://github.com/gkuba/night-shift",
   "license": "MIT",

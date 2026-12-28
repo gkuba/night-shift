@@ -1,6 +1,6 @@
 {
   "name": "night-shift",
   "owner": {"name": "gkuba"},
-  "description": "A board for your Claude Code agents",
-  "plugins": [{"name": "night-shift", "source": "./night-shift", "description": "A board for your Claude Code agents"}]
+  "description": "All your Claude agents, cloud and local, in one chat you can follow",
+  "plugins": [{"name": "night-shift", "source": "./night-shift", "description": "All your Claude agents, cloud and local, in one chat you can follow"}]
 }

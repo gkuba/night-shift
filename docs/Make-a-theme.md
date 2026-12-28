@@ -2,9 +2,7 @@
 
 A theme is a folder of pictures: **portraits**, **banners** and **offices**. Drop them in with the names and sizes below. There is no code to write.
 
-The board's **Theme** page shows what the theme in use holds. This is the default one:
-
-![The theme page showing character portraits and their descriptions](images/theme-characters.webp)
+The board's **Theme** page shows what the theme in use holds. These are the default offices:
 
 ![The theme page showing the painted studios](images/theme-studios.webp)
 

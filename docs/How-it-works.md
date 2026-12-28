@@ -24,15 +24,9 @@ An answer from the board is fine for a review or a choice. Before a step that ca
 
 Click an agent, then the pencil beside its name, and pick another character. It changes everywhere, also on past tasks. The pencil beside a project's name does the same for its office, one of six. The Theme page lists them all.
 
-![The window for choosing an agent's character, ranked by skill](images/character-picker.webp)
-
-![The window for choosing a project's studio](images/studio-picker.webp)
-
 ## Character stats
 
 Characters earn jobs, hours, finished posts, five skills and a level from their work, plus moods and badges. **Roster** in the sidebar ranks everyone. Stats stay when old tasks leave the board.
-
-![The characters ranked by how much they have worked](images/roster.webp)
 
 ## Updates
 

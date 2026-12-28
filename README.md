@@ -1,44 +1,12 @@
 # Night Shift
 
-A board for your Claude Code agents that reads like a team chat. You see who is working on what, how far they are and what they finished, with pictures. Each project has its own office, and each agent a name, a face and a desk.
+See all your Claude agents in one place, whether they run in the cloud or on your own computer. Night Shift turns their work into a chat you can follow: who is on what, how far along they are, and what they finished, with pictures. Each project gets its own office, and every agent has a name, a face and a desk.
 
 It is a single page on your own computer. Nothing is uploaded unless you turn on full sync.
 
 ![The Night Shift overview: four project studios with their agents, and the questions waiting on you](docs/images/overview.webp)
 
-## A look around
-
-<table>
-  <tr>
-    <td width="50%" valign="top"><a href="docs/images/office.webp"><img src="docs/images/office.webp" alt="A project's office, with four agents at their desks and their progress"></a><br><b>Offices</b></td>
-    <td width="50%" valign="top"><a href="docs/images/chat.webp"><img src="docs/images/chat.webp" alt="A project chat with a picture to review and buttons to answer"></a><br><b>Chat</b></td>
-  </tr>
-  <tr>
-    <td width="50%" valign="top"><a href="docs/images/agent-work.webp"><img src="docs/images/agent-work.webp" alt="An agent's panel with the task, the steps and the latest posts"></a><br><b>What an agent is doing</b></td>
-    <td width="50%" valign="top"><a href="docs/images/agent-stats.webp"><img src="docs/images/agent-stats.webp" alt="An agent's panel with level, hours, skills and badges"></a><br><b>Character stats</b></td>
-  </tr>
-  <tr>
-    <td width="50%" valign="top"><a href="docs/images/roster.webp"><img src="docs/images/roster.webp" alt="The characters ranked by how much they have worked"></a><br><b>Roster</b></td>
-    <td width="50%" valign="top"><a href="docs/images/settings.webp"><img src="docs/images/settings.webp" alt="The settings page with the setup check and switches"></a><br><b>Settings</b></td>
-  </tr>
-</table>
-
-## Theme
-
-Thirty characters and six studios come with it, and you can [make your own](https://github.com/gkuba/night-shift/wiki/Make-a-theme).
-
-<table>
-  <tr>
-    <td width="50%" valign="top"><a href="docs/images/theme-characters.webp"><img src="docs/images/theme-characters.webp" alt="The theme page showing character portraits and their descriptions"></a><br><b>Characters</b></td>
-    <td width="50%" valign="top"><a href="docs/images/theme-studios.webp"><img src="docs/images/theme-studios.webp" alt="The theme page showing the painted studios"></a><br><b>Studios</b></td>
-  </tr>
-  <tr>
-    <td width="50%" valign="top"><a href="docs/images/character-picker.webp"><img src="docs/images/character-picker.webp" alt="The window for choosing an agent's character, ranked by skill"></a><br><b>Choose a character</b></td>
-    <td width="50%" valign="top"><a href="docs/images/studio-picker.webp"><img src="docs/images/studio-picker.webp" alt="The window for choosing a project's studio"></a><br><b>Choose a studio</b></td>
-  </tr>
-</table>
-
-The pictures show invented projects.
+![A project chat with a picture to review and buttons to answer](docs/images/chat.webp)
 
 ## What you need
 
@@ -85,6 +53,7 @@ Your board's data stays in `~/.local/share/night-shift`. Delete that folder too 
 
 The pages are on the [wiki](https://github.com/gkuba/night-shift/wiki). The same files are in the [docs](docs) folder.
 
+- [Showcase](https://github.com/gkuba/night-shift/wiki/Showcase): more pictures of the board
 - [How it works](https://github.com/gkuba/night-shift/wiki/How-it-works): cloud projects, characters, stats, icon and troubleshooting
 - [Make a theme](https://github.com/gkuba/night-shift/wiki/Make-a-theme): your own portraits, banners and offices
 
