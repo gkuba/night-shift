@@ -2,6 +2,12 @@
 
 A theme is a folder of pictures: **portraits**, **banners** and **offices**. Drop them in with the names and sizes below. There is no code to write.
 
+The board's **Theme** page shows what the theme in use holds. This is the default one:
+
+![The theme page showing character portraits and their descriptions](images/theme-characters.webp)
+
+![The theme page showing the painted studios](images/theme-studios.webp)
+
 1. Make a folder with the theme's name in the board's `Themes` folder, for example
    `~/.local/share/night-shift/Themes/Anime` (on Windows, `.local\share\night-shift\Themes\Anime` in your user folder).
 2. Put the pictures in it.
