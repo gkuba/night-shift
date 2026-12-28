@@ -18,34 +18,35 @@ import zlib
 
 PEOPLE = """Maya Marcus Iris Kenji Elena Walter Zoe Mateo Felix Nora Danny Freya Omar Yuki Theo
 Lucia Ravi Ingrid Miles Amara Hugo Leila Boris Mei Gunnar Ruby Tomas Clara Owen Chloe""".split()
-ROOMS = [f"studio{n}" for n in range(1, 9)]
-DESKS = 6
+ROOMS = [f"studio{n}" for n in range(1, 7)]
+DESKS = 5
 DEFAULT, GUIDES = "Default", "Guides"
 TYPES = {".png": "PNG", ".jpg": "JPEG", ".jpeg": "JPEG", ".webp": "WebP"}
 MAX_PICTURE, MAX_LAYOUT, MAX_CHARACTERS, MAX_FILES = 15_000_000, 4096, 60_000, 1000
 CHARACTERS = "characters"
 FIELDS = ("who", "style", "look", "wears", "head", "details", "sits")
-# kind: (allowed sizes, needs transparency)
+# kind: allowed sizes
+OLD_ROOMS = [(2496, 1632), (3328, 2176)]   # rooms of themes made before the flat view
 KINDS = {
-    "room": ([(2496, 1632), (3328, 2176)], False),
-    "wall": ([(3072, 612)], False),
-    "front": ([(576, 576)], True),
-    "face": ([(800, 800), (1024, 1024)], False),
-    "face-small": ([(144, 144)], False),
-    "desk": ([(768, 768), (1536, 1536)], True),
+    "room": [(1672, 941), (3344, 1882), *OLD_ROOMS],
+    "wall": [(3072, 612)],
+    "face": [(800, 800), (1024, 1024)],
+    "face-small": [(144, 144)],
 }
+# Pictures older themes hold that the board no longer shows. They are left alone, not reported.
+RETIRED = re.compile(r"studio\d-front-\d|(studio\d-)?[a-z]+-desk|studio[78](-wall|-lit)?")
+# Where the portraits sit when a room has no layout file: [left, top] and width, in percent of the picture.
+SPOTS = [([36.6, 39.2], 3.4), ([58.7, 39.2], 3.4), ([26.6, 46.4], 4.8), ([73.2, 46.4], 4.8), ([51.6, 52.5], 6)]
+OLD_SPOTS = [([41, 41], 6), ([63, 41], 6), ([30, 53], 6), ([74, 53], 6), ([42, 66], 6)]
 
 
 def names():
     """Every picture name a theme may hold, with its kind."""
     out = {}
     for room in ROOMS:
-        out[room] = "room"
-        out[f"{room}-wall"] = "wall"
-        out.update({f"{room}-front-{n}": "front" for n in range(DESKS)})
+        out.update({room: "room", f"{room}-lit": "room", f"{room}-wall": "wall"})
     for person in (p.lower() for p in PEOPLE):
-        out.update({f"{person}-face": "face", f"{person}-face-small": "face-small", f"{person}-desk": "desk"})
-        out.update({f"{room}-{person}-desk": "desk" for room in ROOMS})
+        out.update({f"{person}-face": "face", f"{person}-face-small": "face-small"})
     return out
 
 
@@ -123,32 +124,45 @@ def picture_problem(path, size, kind):
         return "is not a complete PNG, JPG or WebP picture"
     if found != TYPES[path.suffix.lower()]:
         return f"is really a {found} picture, so its ending is wrong"
-    sizes, needs_clear = KINDS[kind]
+    sizes = KINDS[kind]
     if (width, height) not in sizes:
         return f"is {width} x {height}, it must be " + " or ".join(f"{w} x {h}" for w, h in sizes)
-    if needs_clear and not clear:
-        return "needs a transparent background"
     return None
 
 
 # ---------- layout files ----------
 
 def layout(path):
-    """Desk positions of a room of its own: six desks with a chair point and four screen corners, in percent."""
+    """A room's desks: where each portrait sits and the corners of its screens, in percent of the picture."""
     def point(value):
         if not (isinstance(value, list) and len(value) == 2
                 and all(type(v) in (int, float) and math.isfinite(v) and 0 <= v <= 100 for v in value)):
             raise ValueError
         return [round(float(v), 3) for v in value]
 
+    def shape(value):
+        if not (isinstance(value, list) and 3 <= len(value) <= 12):
+            raise ValueError
+        return [point(p) for p in value]
+
     desks = json.loads(path.read_bytes())
-    if not isinstance(desks, list) or len(desks) != DESKS:
+    if not isinstance(desks, list) or len(desks) not in (DESKS, DESKS + 1):
         raise ValueError
     out = []
     for desk in desks:
-        if not isinstance(desk, dict) or not {"screen"} <= set(desk) <= {"at", "screen"} or len(desk["screen"]) != 4:
+        if not isinstance(desk, dict):
             raise ValueError
-        out.append({key: point(desk[key]) if key == "at" else [point(p) for p in desk[key]] for key in desk})
+        if set(desk) <= {"at", "screen"} and "screen" in desk:   # an older theme's file: chair and one screen
+            screen = shape(desk["screen"])
+            at = point(desk["at"]) if "at" in desk else [screen[3][0] - 3, screen[3][1] + 14]
+            out.append({"at": [at[0], max(at[1] - 9, 0)], "size": 6.0, "screens": [screen]})
+            continue
+        if not {"at"} <= set(desk) <= {"at", "size", "screens"}:
+            raise ValueError
+        size, screens = desk.get("size", 5), desk.get("screens", [])
+        if type(size) not in (int, float) or not 1 <= size <= 15 or not isinstance(screens, list) or len(screens) > 6:
+            raise ValueError
+        out.append({"at": point(desk["at"]), "size": float(size), "screens": [shape(c) for c in screens]})
     return out
 
 
@@ -185,7 +199,7 @@ def look(folder):
 
 def check(folder):
     """What the board can use from a folder, what is wrong with the rest, and what is still missing."""
-    files, rooms, people, problems = {}, {}, {}, []
+    files, rooms, people, problems, sizes = {}, {}, {}, [], {}
     entries = look(folder)
     if len(entries) > MAX_FILES:
         return {"files": {}, "rooms": {}, "people": {}, "problems": [f"More than {MAX_FILES} files. This is not a theme folder."], "missing": []}
@@ -210,8 +224,12 @@ def check(folder):
                 people = characters(path)
             except (OSError, ValueError, TypeError, AttributeError, RecursionError):
                 problems.append(f"{shown} is not a valid character file")
+        elif ending == ".json" and RETIRED.fullmatch(stem):
+            continue
         elif ending not in TYPES:
             problems.append(f"{shown} is not used, a theme holds only PNG, JPG and WebP pictures")
+        elif RETIRED.fullmatch(stem):
+            continue
         elif stem not in NAMES:
             near = difflib.get_close_matches(stem, NAMES, 1, 0.75)
             problems.append(f"{shown} has an unknown name" + (f", did you mean {near[0]}?" if near else ""))
@@ -223,18 +241,24 @@ def check(folder):
                 problems.append(f"{shown} {wrong}")
             else:
                 files[stem] = [path.name, info.st_mtime_ns // 1_000_000]
-    # A portrait and the person at the desk always come from the same theme.
+                if NAMES[stem] == "room":
+                    sizes[stem] = measure(path.read_bytes())[1:3]
     missing = [room for room in ROOMS if room not in files]
-    for name in PEOPLE:
-        person = name.lower()
-        face, desk = f"{person}-face" in files, f"{person}-desk" in files
-        missing += [f"{person}-{part}" for part, there in (("face", face), ("desk", desk)) if not there]
-        if not (face and desk):
-            for key in [k for k in files if person in k.split("-")]:
-                del files[key]
-    for key in [k for k in files if k.startswith("studio") and k.split("-")[0] not in files and "desk" not in k]:
-        del files[key]
-    return {"files": files, "rooms": {r: v for r, v in rooms.items() if r in files}, "people": people, "problems": problems, "missing": missing}
+    missing += [f"{p.lower()}-face" for p in PEOPLE if f"{p.lower()}-face" not in files]
+    out = {}
+    for room in ROOMS:
+        if room in files:
+            width, height = sizes[room]
+            spots = OLD_SPOTS if (width, height) in OLD_ROOMS else SPOTS
+            out[room] = {"ratio": round(width / height, 4),
+                         "desks": rooms.get(room) or [{"at": at, "size": size, "screens": []} for at, size in spots]}
+            lit = files.get(f"{room}-lit")
+            if lit and sizes[f"{room}-lit"] != sizes[room]:
+                problems.append(f"{lit[0]} must be the same size as {files[room][0]}")
+                del files[f"{room}-lit"]
+        else:
+            files.pop(f"{room}-lit", None)
+    return {"files": files, "rooms": out, "people": people, "problems": problems, "missing": missing}
 
 
 def report(name, found):
@@ -242,10 +266,8 @@ def report(name, found):
     lines = [f"{name}: {done[0]} of {len(ROOMS)} studios and {done[1]} of {len(PEOPLE)} people ready"]
     lines += [f"  problem: {text}" for text in found["problems"]]
     if found["missing"]:
-        gone = found["missing"]
-        both = [p for p in PEOPLE if {f"{p.lower()}-face", f"{p.lower()}-desk"} <= set(gone)]
-        rest = [m for m in gone if m.split("-")[0].capitalize() not in both]
-        lines.append("  not there yet, the default is shown: " + ", ".join(rest + ([f"{len(both)} people ({', '.join(both)})"] if both else [])))
+        gone = [m.removesuffix("-face").capitalize() if m.endswith("-face") else m for m in found["missing"]]
+        lines.append("  not there yet, the default is shown: " + ", ".join(gone))
     return "\n".join(lines)
 
 

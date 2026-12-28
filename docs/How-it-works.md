@@ -22,7 +22,7 @@ An answer from the board is fine for a review or a choice. Before a step that ca
 
 ## Characters and studios
 
-Click an agent, then the pencil beside its name, and pick another character. It changes everywhere, also on past tasks. The pencil beside a project's name does the same for its studio. The Theme page lists them all.
+Click an agent, then the pencil beside its name, and pick another character. It changes everywhere, also on past tasks. The pencil beside a project's name does the same for its office, one of six. The Theme page lists them all.
 
 ## Character stats
 
@@ -34,7 +34,7 @@ An open board reloads itself after an update, once you have nothing open or half
 
 ## Themes
 
-A theme changes how all characters and studios look. See [Make a theme](Make-a-theme.md).
+A theme changes the portraits, banners and offices. See [Make a theme](Make-a-theme.md).
 
 ## Your own icon
 

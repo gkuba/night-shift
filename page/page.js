@@ -10,7 +10,7 @@ const I = { x: svg('<path d="M6 6l12 12M18 6 6 18"/>'), pin: svg('<path d="M6 10
   file: svg('<path d="M6 3h8l4 4v14H6zM9 12h6M9 16h6"/>') };
 const WORD = { working: "Working", waiting: "Waiting on you", done: "Done", quiet: "No recent update" };
 const STATE = { ask: "waiting", done: "done", work: "working" };
-const FLOOR = 6, QUIET = 45, POSTS = 150;   /* desks per floor, minutes until an agent counts as quiet, posts shown in one chat */
+const FLOOR = 5, QUIET = 45, POSTS = 150;   /* desks per floor, minutes until an agent counts as quiet, posts shown in one chat */
 
 /* ---------- the board's data ---------- */
 let data = { updated: null, studios: [] }, raw = null, loaded = false;
@@ -65,21 +65,17 @@ function read() {
   M.sort((a, b) => a.t - b.t || a.k - b.k);
 }
 
-/* ---------- pictures: the painted rooms and people ---------- */
+/* ---------- pictures: the rooms and portraits ---------- */
 /* themes.js calls this with the files that passed the check. Whatever the chosen theme lacks comes from the default one. */
 let looks = null, SEAT = {}, CAST = [];
 window.nightShiftThemes = fresh => {
   if (looks?.key === fresh.key) return;
   looks = fresh; SEAT = {};
   looks.layers = [...new Set([fresh.active, "Default"])].filter(n => fresh.themes[n]).map(n => ({ name: n, ...fresh.themes[n] }));
-  for (const room of Object.keys(LAYOUT)) {
-    const from = looks.layers.find(t => t.files[room]); if (!from) continue;
-    SEAT[room] = LAYOUT[room].map((desk, n) => {
-      const own = from.rooms[room]?.[n] || {}, d = { ...desk, ...own };
-      if (own.at) { const [, , w, h] = desk.box; d.box = [own.at[0] - w * 300 / 768, own.at[1] - h * 560 / 768, w, h]; d.front = null; }
-      if (from.files[`${room}-front-${n}`]) d.front = pic(`${room}-front-${n}`);
-      return d;
-    });
+  for (let n = 1; n <= 6; n++) {
+    const r = "studio" + n, from = looks.layers.find(t => t.files[r]); if (!from) continue;
+    /* The lit picture and the desks come from the same theme as the room. */
+    SEAT[r] = { ...from.rooms[r], lit: from.files[r + "-lit"] ? `Themes/${encodeURIComponent(from.name)}/${encodeURIComponent(from.files[r + "-lit"][0])}?${from.files[r + "-lit"][1]}` : "" };
   }
   CAST = PEOPLE.map(n => n.toLowerCase()).filter(n => pic(n + "-face"));
   if (loaded) draw();
@@ -92,7 +88,7 @@ function pic(...names) {
 const sum = s => [...s].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 7);
 /* A name and a face belong together. A name without a painted person borrows one. */
 const look = a => { const n = a.name.split(" ")[0].toLowerCase(); return CAST.includes(n) || !CAST.length ? n : CAST[sum(a.name) % CAST.length]; };
-/* Every project keeps the studio it was first given. The least used one goes to the next project. The basement is for the other chats only. */
+/* Every project keeps the studio it was first given. The least used one goes to the next project. Studio 2 is for the other chats only. */
 const BASEMENT = "studio2";
 let rooms = {}; try { rooms = JSON.parse(localStorage.getItem("night-shift-studios")) || {}; } catch {}
 const halls = () => Object.keys(SEAT).filter(r => r !== BASEMENT);
@@ -322,81 +318,16 @@ const hash = () => { history.replaceState(null, "", "#" + (themed ? "/theme" : s
 /* ---------- the painted offices ---------- */
 const level = a => Math.floor(a.seat / FLOOR), floors = p => Math.max(0, ...team(p).map(level)) + 1, on = (p, f) => team(p).filter(a => level(a) === f);
 /* What is on each monitor: one small moving picture per kind of work. The agent's own word for it counts, or else it is guessed from the task. */
-const INK = { studio1: ["#6fe0ff", "#ff6ad0", "#b9a2ff", "#e9e4f7"], studio2: ["#f0dfae", "#8fb4dc", "#a9c79a", "#f2eee4"], studio3: ["#5ff0b0", "#ff8ad4", "#d8f58a", "#e4f5ea"], studio4: ["#ff9a4d", "#ffd08a", "#a9bccb", "#f5ebe2"],
-  studio5: ["#7fdcff", "#b8c8ff", "#8ff0e0", "#eef6fb"], studio6: ["#ff7fb0", "#ffb070", "#c9a0ff", "#fbe8ee"], studio7: ["#ffe45c", "#6fa8ff", "#7fe0ff", "#eef0fb"], studio8: ["#4fe8d8", "#ffb066", "#8fb8ff", "#eaf5f2"] };
-const WORK = [["testing", /\b(tests?|testing|verif\w*|check\w*|qa|review\w*|audit\w*)\b/i], ["art", /\b(art|paint\w*|draw\w*|icons?|images?|pictures?|portraits?|logos?|sprites?|design\w*|look|video)\b/i], ["research", /\b(research\w*|search\w*|find\w*|explor\w*|investigat\w*|compare\w*|read\w*)\b/i], ["writing", /\b(writ\w*|docs?|document\w*|readme|notes?|plan\w*|report\w*|text|story)\b/i], ["coding", /\b(code|coding|fix\w*|build\w*|implement\w*|refactor\w*|bugs?|api|server|page|site|app|install\w*|deploy\w*)\b/i]];
-const SCREEN = { coding: "code", testing: "test", art: "art", research: "research", writing: "write" };
-const kindOf = a => SCREEN[a.category[0] || a.activity] || "general";
-const rnd = n => { const x = Math.sin(n * 12.9898 + 4.1) * 43758.5453; return x - Math.floor(x); };
-const DRAW={
-  // an editor: lines are typed at the bottom and the code moves up
-  code(g,t,c){
-    bar(g,26,8,158,96,'#17131f');bar(g,0,8,26,96,'#201a2b');for(let i=0;i<11;i++)bar(g,4+(i%4?3:0),13+i*8,10+rnd(i)*8,2,i===3?c[3]:'#8a8299');
-    const s=t/1.3,L=Math.floor(s),f=s-L,up=Math.min(1,f*5);
-    for(let k=-14;k<=0;k++){const n=L+k,y=94+(k+1-up)*6.6;if(y<10)continue;let x=40+Math.floor(rnd(n)*4)*7;bar(g,31,y,4,2,'#5d556e');if(rnd(n+.7)<.12)continue;
-      const parts=2+Math.floor(rnd(n+.2)*4);for(let j=0;j<parts;j++){let w=7+rnd(n*3+j)*20;if(!k){const left=40+(f-.1)*170-x;if(left<=0)break;w=Math.min(w,left)}bar(g,x,y,w,2.8,c[Math.floor(rnd(n*7+j)*4)]);x+=w+4}
-      if(!k&&t%1<.6)bar(g,x,y-1.5,2,6,'#fff')}
-    bar(g,26,8,158,3,'#17131f')},
-  // a drawing program: a night skyline is painted stroke by stroke, then the next one starts
-  art(g,t,c,seed){
-    bar(g,0,8,184,96,'#1c1824');for(let i=0;i<8;i++)bar(g,5,14+i*10,7,6,i===2?c[0]:'#6d647f');
-    for(let i=0;i<6;i++)bar(g,164,14+i*7,14,5,[c[0],c[1],c[2],c[3],'#3a2a63','#151022'][i]);for(let i=0;i<4;i++)bar(g,164,62+i*9,14,2.4,'#6d647f');
-    const T=17,n=Math.floor(t/T)+seed,p=Math.min(1,(t%T)/14),X=20,Y=13,W=137,H=86,R=9,h=H/R;
-    const pic=()=>{const s=g.createLinearGradient(0,Y,0,Y+H);s.addColorStop(0,'#1d1450');s.addColorStop(.45,c[n%2?2:1]);s.addColorStop(.68,c[n%2?1:0]);s.addColorStop(.69,'#171043');s.addColorStop(1,c[n%2?0:1]);g.fillStyle=s;g.fillRect(X,Y,W,H);
-      g.fillStyle='#fff3d6';g.beginPath();g.arc(X+30+rnd(n)*76,Y+30,11,0,7);g.fill();
-      for(let i=0;i<13;i++){const b=14+rnd(n*9+i)*34,x=X+i*10.6;bar(g,x,Y+H*.69-b,9.4,b,'#140d33');for(let j=0;j<b/7-1;j++)if(rnd(n+i*5+j)>.4)bar(g,x+2+(j%2)*3,Y+H*.69-b+4+j*6,2.6,2.6,c[(i+j)%4])}
-      for(let i=0;i<7;i++)bar(g,X+8+rnd(i+n)*100,Y+H*.75+i*3,16+rnd(i)*16,1.4,c[i%4])};
-    bar(g,X,Y,W,H,'#3b3358');g.save();g.globalAlpha=.2;pic();g.restore();
-    const at=p*R,r=Math.min(R-1,Math.floor(at)),q=p<1?at-r:1,l=r%2?X+W*(1-q):X;
-    g.save();g.beginPath();g.rect(X,Y,W,r*h);g.rect(l,Y+r*h,W*q,h+.5);g.clip();pic();g.restore();
-    if(p<1){g.fillStyle='#fff';g.beginPath();g.arc(r%2?l:X+W*q,Y+(r+.5)*h,4,0,7);g.fill()}},
-  // a browser: results with pictures scroll by, and one line gets marked
-  research(g,t,c){
-    bar(g,0,8,184,96,'#211d2b');const s=t/3.2,L=Math.floor(s),f=Math.min(1,(s-L)*2.2),e=f*f*(3-2*f);
-    for(let k=0;k<4;k++){const n=L+k,y=24+(k-e)*32;const a=g.createLinearGradient(8,y,48,y+26);a.addColorStop(0,c[n%4]);a.addColorStop(1,'#33264f');g.fillStyle=a;g.fillRect(8,y,44,26);bar(g,14,y+15,12+rnd(n)*20,11,'#ffffff40');
-      bar(g,60,y+1,60+rnd(n+.3)*40,4.5,c[0]);for(let i=0;i<3;i++){const w=78+rnd(n*4+i)*36;if(k===1&&i===1)bar(g,59,y+8.5+i*6,(w+2)*Math.min(1,Math.max(0,(s-L-.5)*2.4)),5.5,'#ffcf7070');bar(g,60,y+10+i*6,w,2.4,'#c9c2d8')}}
-    bar(g,0,8,184,14,'#332c42');bar(g,30,11,118,7,'#efe9f5');for(let i=0;i<3;i++)bar(g,6+i*7,12,4,4,c[i])},
-  // a page of text that fills in
-  write(g,t,c){
-    bar(g,0,8,184,96,'#2a2534');bar(g,0,8,184,8,'#3a3348');for(let i=0;i<8;i++)bar(g,8+i*9,10.5,5,3,i===1?c[0]:'#988fab');
-    const s=(t/1.5)%17,L=Math.floor(s),f=s-L,off=Math.max(0,s-9)*7;g.save();g.beginPath();g.rect(0,16,184,88);g.clip();bar(g,40,20-off,104,300,'#f1ecf6');bar(g,50,27-off,52,5,c[0]);
-    for(let n=0;n<=L;n++){if(n%5===4)continue;let w=n%5===3?46:76+rnd(n)*8;if(n===L)w*=f;const y=38+n*7-off;bar(g,50,y,w,2.8,'#6b6280');if(n===L&&t%1<.6)bar(g,51+w,y-1.5,1.8,6,'#1c1530')}g.restore()},
-  // a terminal: checks pass one after another
-  test(g,t,c){
-    bar(g,0,8,184,96,'#0f0d14');const s=(t/.62)%30,L=Math.floor(s);for(let k=0;k<11;k++){const n=L-10+k;if(n<0)continue;const y=17+k*6.8,bad=n===13;bar(g,8,y,4,4,bad?'#ff6b6b':'#63e6a5');bar(g,17,y+.6,40+rnd(n)*66,2.8,bad?'#ff9b9b':'#b9b3c7');bar(g,158,y+.6,12+rnd(n+.4)*6,2.8,'#6d647f')}
-    bar(g,8,95,168,4,'#2c2638');bar(g,8,95,168*s/30,4,'#63e6a5')},
-  // charts for anything else
-  general(g,t,c){
-    bar(g,0,8,184,96,'#17131f');bar(g,6,14,80,40,'#231d30');bar(g,92,14,86,40,'#231d30');bar(g,6,60,172,38,'#231d30');
-    for(let i=0;i<8;i++){const h=8+(Math.sin(t*.5+i*1.7)+1)*12;bar(g,12+i*9,50-h,6,h,c[i%2])}
-    for(let i=0;i<4;i++){bar(g,98,21+i*8,18,2.6,'#8a8299');bar(g,122,20+i*8,18+(Math.sin(t*.35+i*2)+1)*15,4.5,c[i])}
-    const y=x=>79-Math.sin(x*.07+t*.7)*8-Math.sin(x*.19+t*1.1)*5;g.beginPath();g.moveTo(10,95);for(let x=10;x<=174;x+=4)g.lineTo(x,y(x));g.lineTo(174,95);g.fillStyle=c[0]+'40';g.fill();g.beginPath();for(let x=10;x<=174;x+=4)g.lineTo(x,y(x));g.strokeStyle=c[0];g.lineWidth=2.4;g.stroke()}
-};
-const bar = (g, x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
-const calm = matchMedia("(prefers-reduced-motion:reduce)");
-function screens() {
-  const t = performance.now() / 1000;
-  document.querySelectorAll(".scr").forEach(e => {
-    const d = e.dataset, still = d.still || calm.matches; if (e.drawn && (still || !e.offsetParent)) return; e.drawn = true;
-    const g = e.getContext("2d"), c = INK[d.room], s = +d.seed; DRAW[d.kind](g, (still ? 9 : t) + s * 3.7, c, s); bar(g, 0, 0, 184, 8, "#2b2438"); bar(g, 0, 0, 184, 2.5, c[3]);
-    const v = g.createLinearGradient(0, 0, 184, 104); v.addColorStop(0, "#ffffff1c"); v.addColorStop(.4, "#ffffff00"); v.addColorStop(1, "#00000024"); g.fillStyle = v; g.fillRect(0, 0, 184, 104);
-  });
-}
-let tick = 0; requestAnimationFrame(function run(t) { if (t - tick > 90) { tick = t; screens(); } requestAnimationFrame(run); });
-/* The glass is a slanted box: its left edge, its top edge's slope and its height. */
-const glass = S => { const [[a, b], [c, d], , [, e]] = S; return `left:${a}%;top:${b}%;width:${c - a}%;height:${(e - b) * .985}%;transform:skewY(${Math.atan2((d - b) * 1632, (c - a) * 2496)}rad)`; };
 /* A card shows the floor with the most people at work. */
 const busiest = p => { let b = 0; const c = f => on(p, f).length; for (let f = 1; f < floors(p); f++) if (c(f) > c(b)) b = f; return b; };
-const place = ([x, y, w, h]) => `left:${x}%;top:${y}%;width:${w}%;height:${h}%`;
-/* What stands before a person is the room's own picture again, cut out with the desk's mask. */
-const cut = (R, { box: [x, y, w, h], front }) => `background:url(${pic(R)}) ${x / (100 - w) * 100}% ${y / (100 - h) * 100}%/${1e4 / w}% ${1e4 / h}%;-webkit-mask:url(${front}) 0 0/100% 100%;mask:url(${front}) 0 0/100% 100%`;
-function paint(p, f) {
-  if (!Object.keys(SEAT).length) return "";
-  const T = [], R = room(p), D = SEAT[R]; on(p, f).forEach(a => T[a.seat % FLOOR] = a);
-  return `<img class="floor" src="${pic(R)}" alt="">` + [0, 1, 2, 3, 4, 5].sort((a, b) => D[a].at[1] - D[b].at[1]).map(i => {
-    const a = T[i];
-    if (!a) return `<i style="${glass(D[i].screen)}"></i>`;
-    return `<canvas class="scr ${a.state}" width="184" height="104" data-kind="${kindOf(a)}" data-room="${R}" data-seed="${a.seat}" ${a.state === "working" ? "" : 'data-still="1"'} style="${glass(D[i].screen)}"></canvas><img src="${pic(`${R}-${look(a)}-desk`, look(a) + "-desk")}" alt="" style="${place(D[i].box)}">${D[i].front ? `<b style="${place(D[i].box)};${cut(R, D[i])}"></b>` : ""}`;
+/* The room, lit screens and a portrait at each desk someone has. In the office each portrait is a button with a name. */
+function paint(p, f, live) {
+  const R = room(p), S = SEAT[R]; if (!S) return "";
+  return `<img class="floor" src="${pic(R)}" alt="">` + on(p, f).map(a => {
+    const d = S.desks[a.seat % FLOOR], face = `<img src="${pic(look(a) + "-face-small", look(a) + "-face")}" alt="">`, spot = `style="left:${d.at[0]}%;top:${d.at[1]}%;width:${d.size}%"`;
+    const lit = S.lit ? d.screens.map(c => `<i class="lit ${a.state}" style="background-image:url('${S.lit}');clip-path:polygon(${c.map(v => v[0] + "% " + v[1] + "%").join(",")})"></i>`).join("") : "";
+    if (!live) return `${lit}<span class="sitter ${a.state}" ${spot}>${face}</span>`;
+    return `${lit}<button class="sitter ${a.state}" data-a="${esc(a.id)}" aria-pressed="${sel === a.id}" aria-label="${esc(a.name)}, ${WORD[a.state]}" ${spot}>${face}<span class="tag ${a.state === "waiting" ? "asking" : ""}">${dot(a.state)}${esc(a.name)}${a.state === "waiting" ? I.pin : ""}${a.state === "working" && a.count ? `<small>${a.count.done}/${a.count.of}</small>` : ""}</span></button>`;
   }).join("");
 }
 function office() {
@@ -406,8 +337,8 @@ function office() {
     const c = ["waiting", "working", "quiet"].map(s => [s, on(proj, f).filter(a => a.state === s).length]).filter(x => x[1]);
     return `<button style="--f:${f}" data-f="${f}" aria-pressed="${f === floor}" aria-label="Floor ${f + 1}, ${c.map(x => x[1] + " " + x[0]).join(", ")}"><b>${f + 1}</b>${c.map(([s, k]) => `<span class="${s}">${dot(s)}${k}</span>`).join("")}</button>`;
   }).join(""));
-  const spot = n => { const [x, y] = SEAT[room(proj)][n % FLOOR].at; return place([x - 5.91, y - 23.21, 14.77, 27.11]); };
-  put("stage", `<div class="room paint">${paint(proj, floor)}${on(proj, floor).map(a => `<button class="seat ${a.seat % FLOOR < 2 ? "behind" : ""}" data-a="${esc(a.id)}" aria-pressed="${sel === a.id}" aria-label="${esc(a.name)}, ${WORD[a.state]}" style="${spot(a.seat)}"><span class="tag ${a.state === "waiting" ? "asking" : ""}">${dot(a.state)}${esc(a.name)}${a.state === "waiting" ? I.pin : ""}${a.state === "working" && a.count ? `<small>${a.count.done}/${a.count.of}</small>` : ""}</span></button>`).join("")}</div>`);
+  const ratio = SEAT[room(proj)].ratio;
+  put("stage", `<div class="room paint" style="aspect-ratio:${ratio};width:min(100cqw,${Math.round(ratio * 100)}cqh)">${paint(proj, floor, true)}</div>`);
 }
 
 /* ---------- the overview ---------- */
@@ -418,7 +349,7 @@ function home() {
   const tile = p => {
     const T = team(p), f = ["working", "waiting"].filter(s => n(p, s)).map(s => `<span class="${s}">${dot(s)}${n(p, s)} ${s}</span>`).join("") || `<span class="done">${dot("done")}${n(p, "quiet") ? "Quiet" : "All done"}</span>`;
     const lead = T.filter(a => a.state === "working" && a.count).sort((a, b) => b.touched - a.touched)[0];
-    return [p, `<button class="tile" data-p="${esc(p)}"><span class="paint" aria-hidden="true">${paint(p, busiest(p))}</span><span class="flag">${f}</span><span class="cap"><span><strong>${esc(P[p])}</strong><small>${plural(T.length, "agent", "agents")}${floors(p) > 1 ? ` on ${floors(p)} floors` : ""}, ${clock(Math.max(...T.map(a => a.touched)))}</small>${lead ? meter(lead) : ""}</span><span class="faces">${T.slice(0, 4).map(a => `<img class="${a.state}" src="${pic(look(a) + "-face-small", look(a) + "-face")}" alt="">`).join("")}${T.length > 4 ? `<i>+${T.length - 4}</i>` : ""}</span></span></button>`];
+    return [p, `<button class="tile" data-p="${esc(p)}"><span class="paint" aria-hidden="true" style="aspect-ratio:${SEAT[room(p)]?.ratio || 1.7768}">${paint(p, busiest(p))}</span><span class="flag">${f}</span><span class="cap"><span><strong>${esc(P[p])}</strong><small>${plural(T.length, "agent", "agents")}${floors(p) > 1 ? ` on ${floors(p)} floors` : ""}, ${clock(Math.max(...T.map(a => a.touched)))}</small>${lead ? meter(lead) : ""}</span><span class="faces">${T.slice(0, 4).map(a => `<img class="${a.state}" src="${pic(look(a) + "-face-small", look(a) + "-face")}" alt="">`).join("")}${T.length > 4 ? `<i>+${T.length - 4}</i>` : ""}</span></span></button>`];
   };
   const of = kind => Object.keys(P).filter(p => KIND[p] === kind).map(tile), chats = of("category");
   putList($("tiles"), of("project")); $("others").hidden = !chats.length; putList($("chats"), chats);
@@ -428,24 +359,21 @@ function home() {
 
 /* ---------- the theme: who and what is painted ---------- */
 const FACTS = [["look", "Look"], ["wears", "Wears"], ["head", "Head"], ["details", "Details"], ["sits", "Sits"]];
-/* One desk of a painted room, close up, with a person at it. */
-function closeUp(name, still = true) {
-  const R = Object.keys(SEAT)[0], D = R && SEAT[R][0]; if (!D) return "";
-  const [x, y, w, h] = [D.box[0] + D.box[2] * .13, D.box[1] + D.box[3] * .14, D.box[2] * .72, D.box[3] * .72];
-  return `<span class="paint" style="width:${1e4 / w}%;left:${-x / w * 100}%;top:${-y / h * 100}%"><img class="floor" src="${pic(R)}" alt=""><canvas class="scr" width="184" height="104" data-kind="${["code", "art", "research", "write", "test"][sum(name) % 5]}" data-room="${R}" data-seed="${sum(name) % 6}" ${still ? 'data-still="1"' : ""} style="${glass(D.screen)}"></canvas><img src="${pic(`${R}-${name}-desk`, name + "-desk")}" alt="" style="${place(D.box)}">${D.front ? `<b style="${place(D.box)};${cut(R, D)}"></b>` : ""}</span>`;
-}
+/* The theme page shows off the theme, so its stats are made up: the same every time, and never saved. */
+const sample = c => { const r = k => sum(k + c), level = 2 + r("l") % 14;
+  return `<div class="sample"><small>Sample stats</small><b>Level ${level}</b><dl><dt>Tasks</dt><dd>${level * 6 + r("t") % 9}</dd><dt>Hours</dt><dd>${level * 4 + r("h") % 11}</dd><dt>Mostly</dt><dd>${["Coding", "Art", "Research", "Writing", "Testing"][r("k") % 5]}</dd></dl></div>`; };
 function theme() {
   if (!looks) return;
   const own = looks.layers[0], all = Object.keys(SEAT), used = users();
   const rooms = all.map((r, i) => {
     const mine = Object.keys(P).filter(p => room(p) === r);
-    return `<article class="hall"><button data-shot="${pic(r)}" aria-label="Enlarge studio ${i + 1}"><img src="${pic(r)}" alt="Studio ${i + 1}"></button><p>${mine.map(p => KIND[p] === "project" ? `<button class="link-btn" data-room="${esc(p)}">${esc(P[p])}${I.edit}</button>` : `<span>${esc(P[p])}</span>`).join("") || (r === BASEMENT ? "Basement, for other chats" : "Free")}</p></article>`;
+    return `<article class="hall"><button data-shot="${pic(r)}" aria-label="Enlarge studio ${i + 1}"><img src="${pic(r)}" alt="Studio ${i + 1}"></button><p>${mine.map(p => KIND[p] === "project" ? `<button class="link-btn" data-room="${esc(p)}">${esc(P[p])}${I.edit}</button>` : `<span>${esc(P[p])}</span>`).join("") || (r === BASEMENT ? "Other chats" : "Free")}</p></article>`;
   }).join("");
   put("theme", `<header><h1>${esc(own.name)} theme</h1><p>${plural(CAST.length, "character", "characters")} and ${plural(all.length, "studio", "studios")}. Each name belongs to one face. Click a picture to see it large, or a name with a pencil to change who or what goes there.</p></header>
   <section><h2>Characters</h2><div class="cast">${CAST.map((c, i) => {
     /* The words come from the same theme as the portrait. */
     const from = looks.layers.find(t => t.files[c + "-face"]), f = from?.people?.[c] || {}, name = PEOPLE.find(n => n.toLowerCase() === c);
-    return `<article style="--k:${f.color || "#a78bfa"}"><div class="two"><button data-shot="${pic(c + "-face")}" aria-label="Enlarge portrait"><img src="${pic(c + "-face")}" alt="Portrait of ${name}"></button><button class="crop" data-desk="${c}" aria-label="Enlarge ${name} at the desk">${closeUp(c)}</button></div><h3><small>${i + 1}</small>${name}</h3>${f.who ? `<p>${esc(f.who)}</p>` : ""}${f.style ? `<strong>${esc(f.style)}</strong>` : ""}<dl>${FACTS.filter(([k]) => f[k]).map(([k, t]) => `<dt>${t}</dt><dd>${esc(f[k])}</dd>`).join("")}</dl>${(used[c] || []).slice(0, 3).map(a => `<button class="link-btn" data-cast="${esc(a.id)}">${dot(a.state)}<span>${esc(P[a.p])}: ${esc(a.task)}</span>${I.edit}</button>`).join("")}</article>`;
+    return `<article style="--k:${f.color || "#a78bfa"}"><div class="two"><button data-shot="${pic(c + "-face")}" aria-label="Enlarge portrait"><img src="${pic(c + "-face")}" alt="Portrait of ${name}"></button>${sample(c)}</div><h3><small>${i + 1}</small>${name}</h3>${f.who ? `<p>${esc(f.who)}</p>` : ""}${f.style ? `<strong>${esc(f.style)}</strong>` : ""}<dl>${FACTS.filter(([k]) => f[k]).map(([k, t]) => `<dt>${t}</dt><dd>${esc(f[k])}</dd>`).join("")}</dl>${(used[c] || []).slice(0, 3).map(a => `<button class="link-btn" data-cast="${esc(a.id)}">${dot(a.state)}<span>${esc(P[a.p])}: ${esc(a.task)}</span>${I.edit}</button>`).join("")}</article>`;
   }).join("")}</div></section><section><h2>Studios</h2><div class="halls">${rooms}</div></section>`);
 }
 /* Who plays each character now. */
@@ -587,7 +515,7 @@ function draw(end) {
   if (sel && !A[sel]) sel = null; if (who && !A[who]) who = null;
   if (themed || setting) { document.title = (setting ? "Settings" : "Theme") + " · Night Shift"; $("app").className = "app at-theme"; $("back").style.backgroundImage = last.back = "radial-gradient(60% 95% at 0 100%,#0c0915e6 20%,#0c091500),var(--sky)"; rail(); setting ? settings() : theme(); screens(); return; }
   document.title = (proj === "all" ? "" : P[proj] + " · ") + "Night Shift";
-  rail(); hero(); home(); pins(); if (!isHome()) feed(); office(); side(); screens(); if (end) bottom();
+  rail(); hero(); home(); pins(); if (!isHome()) feed(); office(); side(); if (end) bottom();
 }
 function go(p) { looked(); themed = setting = false; proj = p; all = every = false; who = null; tab = "all"; q = ""; older = 1; $("q").value = ""; if (p !== "all" && sel && A[sel].p !== p || p === "all") sel = null; floor = sel ? level(A[sel]) : 0; open = null; hash(); draw(1); }
 function jump(k) {
@@ -624,16 +552,15 @@ document.addEventListener("click", e => {
   else if (b.id === "sendNote") { const t = $("note").value.trim(); if (t) send(reply.id, "Make changes", t); else $("note").focus(); }
   else if (b.id === "noNote") { reply = null; draw(); }
   else if (d.p) go(d.p);
-  else if (d.desk) { const g = $("big"); g.querySelector("img").hidden = true; put("bigDesk", closeUp(d.desk, false)); $("bigDesk").hidden = false; g.showModal(); screens(); }
   else if (d.k) jump(+d.k);
   else if (d.t) { tab = d.t; feed(); bottom(); }
   else if (d.v) show(d.v);
-  else if (d.f) { floor = +d.f; office(); screens(); }
+  else if (d.f) { floor = +d.f; office(); }
   else if (d.open) { const k = +d.open; open = open === k ? null : k; side(); }
   else if (d.a) { pick(d.a, !!b.closest(".who")); $("side").classList.add("open"); }
   else if (d.walk) walk(+d.walk);
   else if (d.only) { who = who === d.only ? null : d.only; tab = "all"; view = "chat"; if (proj === "all") all = true; hash(); draw(1); }
-  else if (d.shot) { const g = $("big"), im = g.querySelector("img"); im.hidden = false; $("bigDesk").hidden = true; im.src = d.shot; im.alt = b.querySelector("img").alt; g.showModal(); }
+  else if (d.shot) { const g = $("big"), im = g.querySelector("img"); im.src = d.shot; im.alt = b.querySelector("img").alt; g.showModal(); }
   else if (b.id === "allUp") { all = true; sel = null; draw(1); }
   else if (b.id === "older") { const f = $("feed"), was = f.scrollHeight; older++; stick = false; feed(); f.scrollTop += f.scrollHeight - was; }
   else if (b.id === "every") { every = !every; draw(); }

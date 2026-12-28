@@ -27,7 +27,7 @@ def data(name, kind):
 page = text("page.html")
 for mark, value in (
         ("FONTS", "".join(f'@font-face{{font-family:"{n}";font-weight:{w};font-display:swap;src:url({data("fonts/" + f, "font/woff2")}) format("woff2")}}\n' for n, w, f in FONTS)),
-        ("CSS", text("page.css")), ("LAYOUT", text("layout.json").strip()), ("PEOPLE", " ".join(themes.PEOPLE)),
+        ("CSS", text("page.css")), ("PEOPLE", " ".join(themes.PEOPLE)),
         ("JS", text("page.js")), ("SKY", data("skyline.webp", "image/webp")), ("ICON", data("icon.png", "image/png"))):
     page = page.replace(f"@{mark}@", value)
 # The page compares this with what the board says, and reloads itself when a newer page is there.

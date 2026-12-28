@@ -1,6 +1,6 @@
 # Night Shift
 
-A board for your Claude Code agents that reads like a team chat. You see who is working on what, how far they are and what they finished, with pictures. Each project has a painted studio, and each agent a name, a face and a desk.
+A board for your Claude Code agents that reads like a team chat. You see who is working on what, how far they are and what they finished, with pictures. Each project has its own office, and each agent a name, a face and a desk.
 
 It is a single page on your own computer. Nothing is uploaded unless you turn on full sync.
 
@@ -50,7 +50,7 @@ Your board's data stays in `~/.local/share/night-shift`. Delete that folder too 
 The pages are on the [wiki](https://github.com/gkuba/night-shift/wiki). The same files are in the [docs](docs) folder.
 
 - [How it works](https://github.com/gkuba/night-shift/wiki/How-it-works): cloud projects, characters, stats, icon and troubleshooting
-- [Make a theme](https://github.com/gkuba/night-shift/wiki/Make-a-theme)
+- [Make a theme](https://github.com/gkuba/night-shift/wiki/Make-a-theme): your own portraits, banners and offices
 
 ## License
 
