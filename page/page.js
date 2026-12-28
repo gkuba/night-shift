@@ -42,8 +42,8 @@ function read() {
   P = {}; KIND = {}; A = {}; M = [];
   for (const s of data.studios) {
     let list = s.agents;
-    /* A group of single chats shows only its most recent one. */
-    if (s.kind === "category" && list.length) { const last = list.reduce((a, b) => b.touched > a.touched ? b : a).session; list = list.filter(a => a.session === last); }
+    /* A group of single chats shows only its most recent one, and any that waits on you. */
+    if (s.kind === "category" && list.length) { const last = list.reduce((a, b) => b.touched > a.touched ? b : a).session; list = list.filter(a => a.session === last || a.status === "waiting"); }
     if (!list.length) continue;
     P[s.id] = s.name; KIND[s.id] = s.kind;
     const desks = seating(s.id, list);
@@ -96,7 +96,7 @@ const halls = () => Object.keys(SEAT).filter(r => r !== BASEMENT);
 function room(p) {
   if (KIND[p] === "category" && SEAT[BASEMENT]) return BASEMENT;
   const names = halls(), chosen = data.rooms?.[p];
-  if (names.includes(chosen)) return chosen;
+  if (names.includes(chosen) || chosen === BASEMENT && SEAT[BASEMENT]) return chosen;
   if (!names.includes(rooms[p])) {
     const used = Object.keys(P).filter(x => x !== p && KIND[x] !== "category").map(x => data.rooms?.[x] || rooms[x]), from = sum(p) % names.length;
     rooms[p] = [...names.slice(from), ...names.slice(0, from)].map(r => [used.filter(u => u === r).length, r]).reduce((a, b) => b[0] < a[0] ? b : a)[1];
@@ -232,7 +232,7 @@ let reply = null;   /* {id, note, error, busy}: the answer being written */
 function answers(a) {
   const r = reply?.id === a.id ? reply : null, can = a.ask.options.length && (direct(a) || a.chat);
   if (r?.note) return `<div class="reply"><textarea id="note" rows="2" maxlength="2000" aria-label="What should change?" placeholder="What should change?"${r.busy ? " disabled" : ""}></textarea><div class="opts"><button class="btn go" id="sendNote"${r.busy ? " disabled" : ""}>${r.busy ? "Sending…" : "Send"}</button><button class="btn" id="noNote"${r.busy ? " disabled" : ""}>Cancel</button></div>${r.error ? `<p class="wrong" role="alert">${esc(r.error)}</p>` : ""}</div>`;
-  return `<div class="opts">${can ? a.ask.options.map((o, i) => `<button class="btn${i ? "" : " go"}" data-answer="${esc(o)}" data-of="${esc(a.id)}"${r?.busy ? " disabled" : ""}>${r?.busy === o ? "Sending…" : esc(o)}</button>`).join("") : ""}${chatLink(a)}${!a.chat && !can ? '<small class="soft">This chat hasn\'t given its link yet. Open it in the Claude app.</small>' : ""}</div>${r?.error || r?.told ? `<p class="wrong" role="alert">${esc(r.error || r.told)}</p>` : ""}`;
+  return `<div class="opts">${can ? a.ask.options.map((o, i) => `<button class="btn${i ? "" : " go"}" data-answer="${esc(o)}" data-of="${esc(a.id)}"${r?.busy ? " disabled" : ""}>${r?.busy === o ? "Sending…" : esc(o)}</button>`).join("") : ""}${chatLink(a)}${!a.chat && !can ? '<small class="soft">Answer in the chat in the Claude app.</small>' : ""}</div>${r?.error || r?.told ? `<p class="wrong" role="alert">${esc(r.error || r.told)}</p>` : ""}`;
 }
 async function send(id, answer, note = "") {
   const a = A[id];
@@ -262,7 +262,7 @@ function feed() {
   shown.forEach((m, i) => {
     if (i === first && i > 0) out.push(["new", '<div class="new">New since you last looked</div>']);
     const s = STATE[m.kind], ask = m.kind === "ask" && !m.old;
-    out.push([m.k, `<article class="msg ${s}${ask ? " ask" : ""}${lit(m.a)}" data-by="${esc(m.a.id)}" id="m${m.k}">${av(m.a)}<div><div class="who"><button data-a="${esc(m.a.id)}"><b>${esc(m.a.name)}</b></button><span class="state"${m.old ? ' style="color:var(--soft)"' : ""}>${m.kind === "ask" ? m.old ? "Asked" : "Waiting on you" : m.kind === "done" ? "Finished" : "Working"}</span>${place(m.a)}</div><div class="bubble">${ask ? `<small class="needs">${need(m.a)}</small>` : ""}<span>${esc(m.text)}</span>${shots(m)}${files(m)}${ask ? `${m.a.ask.text && m.a.ask.text !== m.text ? `<p class="q">${esc(m.a.ask.text)}</p>` : ""}${answers(m.a)}` : ""}</div></div><div class="meta"><time>${clock(m.t)}</time></div></article>`]);
+    out.push([m.k, `<article class="msg ${s}${ask ? " ask" : ""}${lit(m.a)}" data-by="${esc(m.a.id)}" id="m${m.k}">${av(m.a)}<div><div class="who"><button data-a="${esc(m.a.id)}"><b>${esc(m.a.name)}</b></button><span class="state"${m.old ? ' style="color:var(--soft)"' : ""}>${m.kind === "ask" ? m.old ? "Asked" : "Waiting on you" : m.kind === "done" ? "Finished" : "Working"}</span>${place(m.a)}</div><div class="bubble">${ask ? `<small class="needs">${need(m.a)}</small>` : ""}<span>${esc(m.text)}</span>${shots(m)}${files(m)}${ask ? `${m.a.ask.text && !m.text.includes(m.a.ask.text) ? `<p class="q">${esc(m.a.ask.text)}</p>` : ""}${answers(m.a)}` : ""}</div></div><div class="meta"><time>${clock(m.t)}</time></div></article>`]);
   });
   if (!q && tab === "all" && !who) {
     /* A new level is told where it was earned, among the posts of that time. */

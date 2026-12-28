@@ -102,6 +102,37 @@ def excerpt(text, limit=280):
     return cut[:stop + 1] if stop > limit // 3 else cut.rsplit(" ", 1)[0] + "…"
 
 
+LISTED = re.compile(r"\s*([-*+•]|\d+[.)])\s")
+TO_YOU = re.compile(r"\b(should (i|we)|shall (i|we)|want me|do you|would you|can you|could you|may i|are you|did you|have you|which (one|of))\b", re.I)
+
+
+def closing_question(message):
+    """The question a message ends on, or None. One asked and answered along the way doesn't count."""
+    parts = re.split(r"\n\s*\n", re.sub(r"```.*?(```|$)", " ", message or "", flags=re.S).strip())
+    while parts:
+        lines = parts.pop().split("\n")
+        # Answers listed under a question are not the end of it.
+        while lines and LISTED.match(lines[-1]) and not lines[-1].rstrip().endswith("?"):
+            lines.pop()
+        if lines:
+            break
+    else:
+        return None
+    sentences = re.split(r"(?<=[.!?])\s+", excerpt("\n".join(lines), 100_000))
+    found = [n for n, s in enumerate(sentences) if s.rstrip("\"')]*_ ").endswith("?")]
+    if found and (found[-1] == len(sentences) - 1 or TO_YOU.search(sentences[found[-1]])):
+        return clean(sentences[found[-1]], 300)
+    return None
+
+
+def question(text):
+    """A question as the board shows it, with buttons where yes or no answers it."""
+    last = re.split(r"[.!?:]\s+", text.strip())[-1].lower()
+    open_ended = re.search(r"\b(what|which|who|whose|where|why|how|or)\b|^when\b", last)
+    return {"kind": "question", "text": text,
+            "options": ["Yes", "No"] if last.endswith("?") and not open_ended else []}
+
+
 # ---------- storage ----------
 
 class Board:
@@ -169,6 +200,7 @@ class Board:
                 for a in studio["agents"]:
                     latest[a["session"]] = max(latest.get(a["session"], ""), a["touched"])
                 keep = sorted(latest, key=latest.get)[-KEEP_CHATS:]
+                keep += [a["session"] for a in studio["agents"] if a["status"] == "waiting"]
                 studio["agents"] = [a for a in studio["agents"] if a["session"] in keep]
         self.data["studios"] = [s for s in self.data["studios"] if s["agents"]]
         # An open page that is older than this one reloads itself.
@@ -432,6 +464,19 @@ def chat_title(session):
     return None
 
 
+def web_link(session):
+    """Where a chat here opens in a browser, if Remote Control gives it an address."""
+    for file in SESSIONS.glob("*.json"):
+        try:
+            data = json.loads(system.read_text(file))
+        except (OSError, ValueError):
+            continue
+        remote = data.get("bridgeSessionId")
+        if data.get("sessionId") == session and isinstance(remote, str) and SESSION.fullmatch(remote):
+            return f"https://claude.ai/code/{remote}"
+    return None
+
+
 # ---------- hook events ----------
 
 def described(event):
@@ -623,6 +668,26 @@ def todo(event):
         board.save()
 
 
+def posted(event):
+    """A project thread asks in a message or a card, and its last words only say that it did."""
+    given = event.get("tool_input") or {}
+    card = event.get("tool_name", "").endswith("request_decision")
+    if card:
+        asked = next((clean(given[k], 300) for k in ("question", "title", "text") if isinstance(given.get(k), str)),
+                     "A decision is waiting in the thread.")
+    else:
+        asked = closing_question(str(given.get("text") or ""))
+    with Board() as board:
+        agent = mine(board, event)
+        if not agent or event.get("agent_id"):
+            return
+        if asked:
+            agent["asked"] = {"text": asked, "card": card}
+        elif not (agent.get("asked") or {}).get("card"):
+            agent.pop("asked", None)
+        board.save()
+
+
 def unfinished(agent, event):
     """Whether work goes on after a turn ends: something still runs, or the count is not full yet."""
     running = event.get("background_tasks")
@@ -638,6 +703,8 @@ def hook(event):
         return   # the board's own message to a chat, not work
     kind, session = event.get("hook_event_name"), event["session_id"]
     if kind == "PostToolUse":
+        if event.get("tool_name", "").startswith("mcp__hearthbot__"):
+            return posted(event)
         return todo(event) if event.get("tool_name") in ("TodoWrite", "TaskCreate", "TaskUpdate") else sidebar(event)
     if kind == "PreToolUse":
         return working_on(event)
@@ -654,6 +721,8 @@ def hook(event):
             lead = board.lead(session, event["cwd"],
                               title or (None if known else excerpt(event.get("prompt"), 90)))
             lead.update(status="working", touched=now())
+            for key in ("ask", "asked"):
+                lead.pop(key, None)
             lead.pop("activity", None)
             lead.pop("doing", None)
             if all(s["state"] == "done" for s in lead.get("steps") or []):
@@ -661,8 +730,19 @@ def hook(event):
         elif kind in ("Stop", "StopFailure", "Interrupt"):
             lead = board.lead(session, event["cwd"], title)
             text = {"StopFailure": "Stopped by an error.", "Interrupt": "Interrupted."}.get(kind)
-            post(lead, "working" if not text and unfinished(lead, event) else "done",
-                 text or excerpt(event.get("last_assistant_message")) or "Finished.")
+            said = event.get("last_assistant_message")
+            own = None if text else closing_question(said)
+            if own:
+                lead["asked"] = {"text": own, "card": False}
+            asked = None if text else (lead.get("asked") or {}).get("text")
+            if asked:
+                # A question waits for the person, whatever else is still running.
+                lead.update(ask=question(asked), chat=web_link(session))
+                post(lead, "waiting", excerpt(said) if own else asked)
+            else:
+                lead.pop("ask", None)
+                post(lead, "working" if not text and unfinished(lead, event) else "done",
+                     text or excerpt(said) or "Finished.")
         elif kind == "SubagentStart":
             board.lead(session, event["cwd"], title)
             studio = board.of_session(session)
@@ -736,13 +816,18 @@ def thread(given, time, key=None):
         if isinstance(p, dict) and isinstance(p.get("text"), str) and clean(p["text"], 500):
             posts.append({"time": stamp(p.get("time")) if p.get("time") else time, "text": clean(p["text"], 500),
                           "image": p.get("image") if isinstance(p.get("image"), str) else None, "images": []})
+    note, status, ask = clean(given.get("note") or "", 500), STATES[state.casefold()], request(given, state)
+    # A thread that says it is done and ends on a question is waiting for the answer.
+    asked = closing_question(note) if state.casefold() in ("done", "idle") else None
+    if asked:
+        status, ask = "waiting", question(asked)
     return {"posts": posts[-MAX_POSTS:],
-            "key": key or title, "title": title, "state": state, "status": STATES[state.casefold()],
+            "key": key or title, "title": title, "state": state, "status": status,
             "activity": doing if doing in ACTIVITIES else None,
             "steps": read_steps(given.get("steps")), "progress": read_progress(given.get("progress")) or {},
             "chat": link if isinstance(link := given.get("chat"), str) and CHAT.fullmatch(link) else None,
             "to": to if isinstance(to := given.get("session"), str) and SESSION.fullmatch(to) else None,
-            "ask": request(given, state), "note": clean(given.get("note") or "", 500), "time": time}
+            "ask": ask, "note": note, "time": time}
 
 
 def snapshot(board, project, taken, threads):

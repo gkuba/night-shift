@@ -8,6 +8,11 @@ description: Night Shift is a board with a page and a studio per project, where 
 Hooks already put this chat's lead and every subagent at a desk, name them, and post their final result.
 This skill adds what hooks can't: progress along the way, screenshots and files.
 
+## Questions
+
+A chat that ends on a question shows as waiting on the user, and so does one that asks in a project thread's post or decision card. No command is needed. It waits until the next message.
+So when something is needed from the user, end with that question in a paragraph of its own. Finished work ends with a statement.
+
 Run the script next to this file. Below, `nightshift` means `python3 <this skill's folder>/nightshift.py`, on Windows
 `py -3 <this skill's folder>/nightshift.py` (or `python`, if there is no `py`).
 

@@ -99,7 +99,7 @@
     ],
     "PostToolUse": [
       {
-        "matcher": "mcp__ccd_sidebar__(list_groups|list_sections|move_sessions)|TodoWrite|TaskCreate|TaskUpdate",
+        "matcher": "mcp__ccd_sidebar__(list_groups|list_sections|move_sessions)|mcp__hearthbot__(post_message|request_decision)|TodoWrite|TaskCreate|TaskUpdate",
         "hooks": [
           {
             "type": "command",

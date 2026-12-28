@@ -31,7 +31,7 @@ What is left out of a command stays as it was. Always use the same `--project` a
 | an opinion on your work | `ready for review` | Do you like the new icon? | none needed: `I like it`, `Make changes` |
 | an answer in words | `waiting on you` | What should the team be called? | none: the button opens the chat |
 
-Finished work that needs no answer is `done`, not `ready for review`.
+Finished work that needs no answer is `done`, not `ready for review`. A `done` report whose note ends on a question shows as waiting.
 
 When to report:
 

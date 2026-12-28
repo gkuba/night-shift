@@ -16,7 +16,9 @@ For this your computer needs access to the repository, and Git needs your name a
 
 ### Answering from the board
 
-A waiting thread shows its question with buttons. To send a click straight to the thread, sign in once with `claude auth login`. Until then the answer is copied and the chat opens, so you can paste it. On Windows this needs Claude Code from its own installer.
+A chat or thread that ends on a question shows as waiting on you, with the question. So does a cloud report marked done whose note ends on one.
+
+A waiting thread shows its question with buttons. To send a click straight to the thread, sign in once with `claude auth login`. Until then the answer is copied and the chat opens, so you can paste it. On Windows this needs Claude Code from its own installer. A chat on this computer works the second way when Remote Control is on for it. Without that, answer in the chat.
 
 An answer from the board is fine for a review or a choice. Before a step that can't be undone, ask in the chat.
 
