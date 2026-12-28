@@ -129,8 +129,10 @@ def question(text):
     """A question as the board shows it, with buttons where yes or no answers it."""
     last = re.split(r"[.!?:]\s+", text.strip())[-1].lower()
     open_ended = re.search(r"\b(what|which|who|whose|where|why|how|or)\b|^when\b", last)
+    # "Want me to push it, which deploys it?" is still a yes or a no.
+    asks_leave = re.match(r"(want|should|shall|may|can|could|would|do|does|did|is|are|have|has|will)\b", last) and not re.search(r"\bor\b", last)
     return {"kind": "question", "text": text,
-            "options": ["Yes", "No"] if last.endswith("?") and not open_ended else []}
+            "options": ["Yes", "No"] if last.endswith("?") and (asks_leave or not open_ended) else []}
 
 
 # ---------- storage ----------
