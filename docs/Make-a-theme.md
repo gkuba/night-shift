@@ -21,6 +21,7 @@ PNG, JPG or WebP, up to 15 MB each. Capital letters in names don't matter.
 | `studio1-wall` to `studio6-wall` | 3072 x 612 | An office's banner. Its bottom third fades out behind the page title |
 | `studio1` to `studio6` | 1672 x 941 or 3344 x 1882 | The office, without people, screens off |
 | `studio1-lit` to `studio6-lit` | same as its office | Optional: the same picture with the screens on. It shows where somebody sits |
+| `studio1-glow` to `studio6-glow` | same as its office | Optional: only the light the desks throw, on a transparent background |
 
 The 30 portrait names: Maya, Marcus, Iris, Kenji, Elena, Walter, Zoe, Mateo, Felix, Nora, Danny, Freya, Omar, Yuki, Theo, Lucia, Ravi, Ingrid, Miles, Amara, Hugo, Leila, Boris, Mei, Gunnar, Ruby, Tomas, Clara, Owen, Chloe.
 
@@ -40,14 +41,20 @@ An office seats five. Unless you say otherwise, the portraits go here, in percen
 
 Draw your desks to match, and each portrait lands just in front of its screen.
 
-For desks that stand elsewhere, or for lit screens, add `studio1.json` beside `studio1`, with five desks. `at` is the portrait's center, `size` its width (1 to 15), and `screens` lists each screen's corners (3 to 12 of them). All numbers but `size` run from 0 to 100.
+For desks that stand elsewhere, or for lit screens, add `studio1.json` beside `studio1`, with five desks. - `at` is the portrait's center and `size` its width (1 to 15).
+- `screens` lists each screen's corners (3 to 12 of them).
+- `scroll` names the screens whose lines move up, counted from 0.
+- `glow` is the oval of `studio1-glow` that belongs to this desk: center, then half its width and half its height.
+
+Positions are in percent of the picture, 0 to 100.
 
 ```json
-[{"at": [36.6, 39.2], "size": 3.4, "screens": [[[33.2, 37.0], [36.3, 37.0], [36.3, 42.3], [33.2, 42.3]]]},
+[{"at": [36.6, 39.2], "size": 3.4, "screens": [[[33.2, 37.0], [36.3, 37.0], [36.3, 42.3], [33.2, 42.3]]],
+  "scroll": [0], "glow": [36.6, 42, 9, 9]},
  {"at": [58.7, 39.2]}, {"at": [26.6, 46.4]}, {"at": [73.2, 46.4]}, {"at": [51.6, 52.5]}]
 ```
 
-Without screens there is nothing to light, so give them if you add a `-lit` picture. The files in the [default theme](https://github.com/gkuba/night-shift/tree/main/night-shift/Themes/Default) are complete examples.
+A `-lit` picture needs `screens`, and a `-glow` picture needs `glow`. A working desk also gets a band of light across its screens. The files in the [default theme](https://github.com/gkuba/night-shift/tree/main/night-shift/Themes/Default) are complete examples.
 
 ## Good results
 

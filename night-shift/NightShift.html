@@ -150,7 +150,7 @@ main.off .hero{min-height:0;padding-block:2rem 1rem}main.off .bar,main.off .feed
 .stage{position:relative;flex:1;display:grid;place-items:center;min-height:0;overflow:auto;container-type:size;scrollbar-color:#59458a transparent}
 .paint{position:relative;display:block;aspect-ratio:1672/941;-webkit-mask:linear-gradient(90deg,#0000,#000 6% 94%,#0000) intersect,linear-gradient(#0000,#000 7% 93%,#0000);mask:linear-gradient(90deg,#0000,#000 6% 94%,#0000) intersect,linear-gradient(#0000,#000 7% 93%,#0000)}
 .paint>.floor{position:absolute;inset:0;width:100%;height:100%}
-.lit{position:absolute;inset:0;background-size:100% 100%}.lit.quiet{opacity:.35}.lit.working{animation:screen 2.6s ease-in-out infinite}@keyframes screen{50%{filter:brightness(1.2)}}@media(prefers-reduced-motion:reduce){.lit.working{animation:none}}
+.screens{position:absolute;inset:0;width:100%;height:100%}
 .room{min-width:46rem}
 .sitter{position:absolute;display:block;aspect-ratio:1;transform:translate(-50%,-50%);padding:0}.sitter>img{display:block;width:100%;height:100%;border-radius:50%;border:2px solid #ffffff80;object-fit:cover}
 .sitter.waiting>img{border-color:var(--waiting)}.sitter.quiet>img{filter:brightness(.6) saturate(.5)}.sitter[aria-pressed=true]>img{border-color:#a78bfa}.sitter:hover{z-index:2}
@@ -447,7 +447,8 @@ window.nightShiftThemes = fresh => {
   for (let n = 1; n <= 6; n++) {
     const r = "studio" + n, from = looks.layers.find(t => t.files[r]); if (!from) continue;
     /* The lit picture and the desks come from the same theme as the room. */
-    SEAT[r] = { ...from.rooms[r], lit: from.files[r + "-lit"] ? `Themes/${encodeURIComponent(from.name)}/${encodeURIComponent(from.files[r + "-lit"][0])}?${from.files[r + "-lit"][1]}` : "" };
+    const own = f => from.files[f] ? `Themes/${encodeURIComponent(from.name)}/${encodeURIComponent(from.files[f][0])}?${from.files[f][1]}` : "";
+    SEAT[r] = { ...from.rooms[r], lit: own(r + "-lit"), glow: own(r + "-glow") };
   }
   CAST = PEOPLE.map(n => n.toLowerCase()).filter(n => pic(n + "-face"));
   if (loaded) draw();
@@ -692,14 +693,57 @@ const level = a => Math.floor(a.seat / FLOOR), floors = p => Math.max(0, ...team
 /* What is on each monitor: one small moving picture per kind of work. The agent's own word for it counts, or else it is guessed from the task. */
 /* A card shows the floor with the most people at work. */
 const busiest = p => { let b = 0; const c = f => on(p, f).length; for (let f = 1; f < floors(p); f++) if (c(f) > c(b)) b = f; return b; };
+/* ---------- the screens where somebody sits: lit, glowing, and in the office with something moving on them ---------- */
+const images = {}, image = src => { if (!images[src]) { images[src] = new Image(); images[src].src = src; } return images[src].complete && images[src].naturalWidth ? images[src] : null; };
+const calm = matchMedia("(prefers-reduced-motion: reduce)"), layer = document.createElement("canvas"); layer.width = 1672; layer.height = 941;
+function screens() {
+  document.querySelectorAll("canvas.screens").forEach(e => {
+    const still = e.hasAttribute("data-still") || calm.matches; if (e.drawn && (still || !e.offsetParent)) return;
+    const S = SEAT[e.dataset.room]; if (!S) return;
+    const lit = S.lit && image(S.lit), glow = S.glow && image(S.glow); if (S.lit && !lit || S.glow && !glow) return;
+    e.drawn = true;
+    const g = e.getContext("2d"), l = layer.getContext("2d"), W = e.width, H = e.height, t = still ? 9 : performance.now() / 1000;
+    g.clearRect(0, 0, W, H);
+    for (const [n, state] of JSON.parse(e.dataset.busy)) {
+      const d = S.desks[n], on = state === "quiet" ? .35 : 1, run = state === "working" && !still;
+      if (lit) d.screens.forEach((corners, i) => {
+        const P = corners.map(([x, y]) => [x * W / 100, y * H / 100]), xs = P.map(p => p[0]), ys = P.map(p => p[1]);
+        const x = Math.min(...xs), y = Math.min(...ys), w = Math.max(...xs) - x, h = Math.max(...ys) - y;
+        g.save(); g.beginPath(); P.forEach(p => g.lineTo(...p)); g.clip(); g.globalAlpha = on;
+        g.drawImage(lit, 0, 0, W, H);
+        if (run && d.scroll?.includes(i)) {   // the lines on the screen move up
+          const step = Math.max(2, Math.round(h / 22)), span = Math.floor(h * .8 / step) * step, shift = Math.floor(t * 2.6 + x) * step % span, top = y + h * .08;
+          l.clearRect(0, 0, W, H); l.drawImage(lit, 0, 0, W, H);
+          g.save(); g.beginPath(); g.rect(x + w * .04, top, w * .92, span); g.clip();
+          g.drawImage(layer, x, top, w, span, x, top - shift, w, span); g.drawImage(layer, x, top, w, span, x, top - shift + span, w, span); g.restore();
+        }
+        if (run) {   // a band of light sweeps across, and a dot drifts
+          g.globalCompositeOperation = "lighter";
+          const sweep = ((t * .16 + x * .013) % 1.6 - .3) * w, band = g.createLinearGradient(x + sweep - w * .18, y, x + sweep + w * .18, y + h * .4);
+          band.addColorStop(0, "#0000"); band.addColorStop(.5, "#8fd8ff1c"); band.addColorStop(1, "#0000"); g.fillStyle = band; g.fillRect(x, y, w, h);
+          const dx = x + (t * .21 + y * .017) % 1 * w, dy = y + h * (.62 + .12 * Math.sin(t * 1.7 + x)), dot = g.createRadialGradient(dx, dy, 0, dx, dy, 4);
+          dot.addColorStop(0, "#bff4ffaa"); dot.addColorStop(1, "#0000"); g.fillStyle = dot; g.fillRect(dx - 4, dy - 4, 8, 8);
+        }
+        g.restore();
+      });
+      if (glow && d.glow) {
+        const [cx, cy, rx, ry] = d.glow.map((v, i) => v * (i % 2 ? H : W) / 100);
+        l.save(); l.clearRect(0, 0, W, H); l.drawImage(glow, 0, 0, W, H); l.globalCompositeOperation = "destination-in"; l.translate(cx, cy); l.scale(rx, ry);
+        const soft = l.createRadialGradient(0, 0, 0, 0, 0, 1); soft.addColorStop(.6, "#000"); soft.addColorStop(1, "#0000"); l.fillStyle = soft; l.fillRect(-W, -H, 2 * W, 2 * H); l.restore();
+        g.globalAlpha = on * (run ? .96 + .04 * Math.sin(t * 9.3 + n) : 1); g.drawImage(layer, 0, 0); g.globalAlpha = 1;
+      }
+    }
+  });
+}
+let tick = 0; requestAnimationFrame(function run(t) { if (t - tick > 60) { tick = t; screens(); } requestAnimationFrame(run); });
 /* The room, lit screens and a portrait at each desk someone has. In the office each portrait is a button with a name. */
 function paint(p, f, live) {
   const R = room(p), S = SEAT[R]; if (!S) return "";
-  return `<img class="floor" src="${pic(R)}" alt="">` + on(p, f).map(a => {
+  const busy = on(p, f).map(a => [a.seat % FLOOR, a.state]);
+  return `<img class="floor" src="${pic(R)}" alt="">${S.lit || S.glow ? `<canvas class="screens" width="1672" height="941" data-room="${R}" data-busy="${esc(JSON.stringify(busy))}" ${live ? "" : "data-still"}></canvas>` : ""}` + on(p, f).map(a => {
     const d = S.desks[a.seat % FLOOR], face = `<img src="${pic(look(a) + "-face-small", look(a) + "-face")}" alt="">`, spot = `style="left:${d.at[0]}%;top:${d.at[1]}%;width:${d.size}%"`;
-    const lit = S.lit ? d.screens.map(c => `<i class="lit ${a.state}" style="background-image:url('${S.lit}');clip-path:polygon(${c.map(v => v[0] + "% " + v[1] + "%").join(",")})"></i>`).join("") : "";
-    if (!live) return `${lit}<span class="sitter ${a.state}" ${spot}>${face}</span>`;
-    return `${lit}<button class="sitter ${a.state}" data-a="${esc(a.id)}" aria-pressed="${sel === a.id}" aria-label="${esc(a.name)}, ${WORD[a.state]}" ${spot}>${face}<span class="tag ${a.state === "waiting" ? "asking" : ""}">${dot(a.state)}${esc(a.name)}${a.state === "waiting" ? I.pin : ""}${a.state === "working" && a.count ? `<small>${a.count.done}/${a.count.of}</small>` : ""}</span></button>`;
+    if (!live) return `<span class="sitter ${a.state}" ${spot}>${face}</span>`;
+    return `<button class="sitter ${a.state}" data-a="${esc(a.id)}" aria-pressed="${sel === a.id}" aria-label="${esc(a.name)}, ${WORD[a.state]}" ${spot}>${face}<span class="tag ${a.state === "waiting" ? "asking" : ""}">${dot(a.state)}${esc(a.name)}${a.state === "waiting" ? I.pin : ""}${a.state === "working" && a.count ? `<small>${a.count.done}/${a.count.of}</small>` : ""}</span></button>`;
   }).join("");
 }
 function office() {
@@ -963,7 +1007,7 @@ addEventListener("hashchange", () => { if (location.hash === "#/theme") { if (!t
 /* After an update the board has a newer page than the one that is open. As often as chosen in Settings, the page
    looks for that and reloads itself, but not while that would lose something: typed text, an open panel or window,
    or a setting not yet saved. Then it waits until that is closed. Once per version, so that it can't loop. */
-const VERSION = "4afbc3f50f41", PRESETS = [1, 5, 30, 60];   /* minutes */
+const VERSION = "a94b134de57a", PRESETS = [1, 5, 30, 60];   /* minutes */
 let auto = { on: true, every: 1, custom: false }; try { auto = { ...auto, ...JSON.parse(localStorage.getItem("night-shift-reload")) }; } catch {}
 let checked = Date.now();
 function renew() {

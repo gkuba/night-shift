@@ -34,7 +34,7 @@ KINDS = {
     "face-small": [(144, 144)],
 }
 # Pictures older themes hold that the board no longer shows. They are left alone, not reported.
-RETIRED = re.compile(r"studio\d-front-\d|(studio\d-)?[a-z]+-desk|studio[78](-wall|-lit)?")
+RETIRED = re.compile(r"studio\d-front-\d|(studio\d-)?[a-z]+-desk|studio[78](-wall|-lit|-glow)?")
 # Where the portraits sit when a room has no layout file: [left, top] and width, in percent of the picture.
 SPOTS = [([36.6, 39.2], 3.4), ([58.7, 39.2], 3.4), ([26.6, 46.4], 4.8), ([73.2, 46.4], 4.8), ([51.6, 52.5], 6)]
 OLD_SPOTS = [([41, 41], 6), ([63, 41], 6), ([30, 53], 6), ([74, 53], 6), ([42, 66], 6)]
@@ -44,7 +44,7 @@ def names():
     """Every picture name a theme may hold, with its kind."""
     out = {}
     for room in ROOMS:
-        out.update({room: "room", f"{room}-lit": "room", f"{room}-wall": "wall"})
+        out.update({room: "room", f"{room}-lit": "room", f"{room}-glow": "room", f"{room}-wall": "wall"})
     for person in (p.lower() for p in PEOPLE):
         out.update({f"{person}-face": "face", f"{person}-face-small": "face-small"})
     return out
@@ -157,12 +157,19 @@ def layout(path):
             at = point(desk["at"]) if "at" in desk else [screen[3][0] - 3, screen[3][1] + 14]
             out.append({"at": [at[0], max(at[1] - 9, 0)], "size": 6.0, "screens": [screen]})
             continue
-        if not {"at"} <= set(desk) <= {"at", "size", "screens"}:
+        if not {"at"} <= set(desk) <= {"at", "size", "screens", "scroll", "glow"}:
             raise ValueError
         size, screens = desk.get("size", 5), desk.get("screens", [])
         if type(size) not in (int, float) or not 1 <= size <= 15 or not isinstance(screens, list) or len(screens) > 6:
             raise ValueError
-        out.append({"at": point(desk["at"]), "size": float(size), "screens": [shape(c) for c in screens]})
+        scroll, glow = desk.get("scroll", []), desk.get("glow")
+        if not (isinstance(scroll, list) and all(type(n) is int and 0 <= n < len(screens) for n in scroll)):
+            raise ValueError
+        out.append({"at": point(desk["at"]), "size": float(size), "screens": [shape(c) for c in screens], "scroll": scroll})
+        if glow is not None:   # an ellipse: center, then half its width and height
+            if not isinstance(glow, list) or len(glow) != 4:
+                raise ValueError
+            out[-1]["glow"] = point(glow[:2]) + point(glow[2:])
     return out
 
 
@@ -252,12 +259,13 @@ def check(folder):
             spots = OLD_SPOTS if (width, height) in OLD_ROOMS else SPOTS
             out[room] = {"ratio": round(width / height, 4),
                          "desks": rooms.get(room) or [{"at": at, "size": size, "screens": []} for at, size in spots]}
-            lit = files.get(f"{room}-lit")
-            if lit and sizes[f"{room}-lit"] != sizes[room]:
-                problems.append(f"{lit[0]} must be the same size as {files[room][0]}")
-                del files[f"{room}-lit"]
+            for extra in (f"{room}-lit", f"{room}-glow"):
+                if extra in files and sizes[extra] != sizes[room]:
+                    problems.append(f"{files[extra][0]} must be the same size as {files[room][0]}")
+                    del files[extra]
         else:
             files.pop(f"{room}-lit", None)
+            files.pop(f"{room}-glow", None)
     return {"files": files, "rooms": out, "people": people, "problems": problems, "missing": missing}
 
 
