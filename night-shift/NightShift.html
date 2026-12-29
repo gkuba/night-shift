@@ -1006,24 +1006,37 @@ addEventListener("hashchange", () => { if (location.hash === "#/theme") { if (!t
 /* data.js calls this; loading it as a script works from a plain file, with no server. */
 /* After an update the board has a newer page than the one that is open. As often as chosen in Settings, the page
    looks for that and reloads itself, but not while that would lose something: typed text, an open panel or window,
-   or a setting not yet saved. Then it waits until that is closed. Once per version, so that it can't loop. */
-const VERSION = "3cd87d5612ee", PRESETS = [1, 5, 30, 60];   /* minutes */
+   or a setting not yet saved. Then it waits until that is closed. Once per version, so that it can't loop.
+   It also reloads when no agent has reported for a while, since a stuck page looks just like a quiet one. */
+const VERSION = "1d23135b1752", PRESETS = [1, 5, 30, 60], QUIET_PAGE = 5;   /* minutes */
 let auto = { on: true, every: 1, custom: false }; try { auto = { ...auto, ...JSON.parse(localStorage.getItem("night-shift-reload")) }; } catch {}
 let checked = Date.now();
+const opened = checked;
+/* Looked at again: check at once. */
+addEventListener("visibilitychange", () => { if (!document.hidden) { checked = 0; if (loaded) renew(); } });
+if (performance.getEntriesByType("navigation")[0]?.type === "reload") try { sessionStorage.removeItem("night-shift-stuck"); } catch {}
 function renew() {
   if (!auto.on || Date.now() - checked < auto.every * 6e4) return;
-  if (!data.page || data.page === VERSION) { checked = Date.now(); return; }
+  const newer = data.page && data.page !== VERSION;
+  const quiet = Date.now() - Math.max(opened, ...Object.values(A).map(a => a.touched)) >= Math.max(auto.every, QUIET_PAGE) * 6e4;
+  if (!newer && !quiet) { checked = Date.now(); return; }
   if (sel || who || q || reply || more || !$("list").hidden || document.querySelector("dialog[open]") || $("side").classList.contains("open")) return;
   if (document.activeElement?.matches("input, textarea, select") || setting && form && (form.busy || form.starting || form.full !== !!data.repo || form.full && form.repo !== data.repo)) return;
   try {
-    if (sessionStorage.getItem("night-shift-page") === data.page) return;
-    sessionStorage.setItem("night-shift-page", data.page);
+    if (sessionStorage.getItem("night-shift-stuck")) return;
+    if (newer) {
+      if (sessionStorage.getItem("night-shift-page") === data.page) return;
+      sessionStorage.setItem("night-shift-page", data.page);
+    }
   } catch { return; }
+  checked = Date.now();
   location.reload();
+  /* Still here: the browser opened the reload somewhere else, as a pinned tab can. Never again, or copies pile up. */
+  setTimeout(() => { try { sessionStorage.setItem("night-shift-stuck", "1"); } catch {} }, 10000);
 }
 function reloadBox() {
   const custom = auto.custom || !PRESETS.includes(auto.every);
-  return `<section class="prefs"><h2>Refresh after updates</h2><div class="timed"><button class="chan game" id="setReload" role="switch" aria-checked="${auto.on}" aria-label="Refresh after updates"><span class="knob"></span><b>${auto.on ? "On" : "Off"}</b></button>${auto.on ? `<label>Check every <select id="reloadEvery">${PRESETS.map(m => `<option value="${m}"${!custom && m === auto.every ? " selected" : ""}>${m === 60 ? "hour" : m === 1 ? "minute" : m + " minutes"}</option>`).join("")}<option value=""${custom ? " selected" : ""}>custom time</option></select></label>${custom ? `<label><input id="reloadMinutes" type="number" min="1" max="1440" step="1" value="${auto.every}"> minutes</label>` : ""}` : ""}</div></section>`;
+  return `<section class="prefs"><h2>Refresh by itself</h2><div class="timed"><button class="chan game" id="setReload" role="switch" aria-checked="${auto.on}" aria-label="Refresh by itself"><span class="knob"></span><b>${auto.on ? "On" : "Off"}</b></button>${auto.on ? `<label>Check every <select id="reloadEvery">${PRESETS.map(m => `<option value="${m}"${!custom && m === auto.every ? " selected" : ""}>${m === 60 ? "hour" : m === 1 ? "minute" : m + " minutes"}</option>`).join("")}<option value=""${custom ? " selected" : ""}>custom time</option></select></label>${custom ? `<label><input id="reloadMinutes" type="number" min="1" max="1440" step="1" value="${auto.every}"> minutes</label>` : ""}` : ""}</div></section>`;
 }
 const setReload = change => { Object.assign(auto, change); checked = Date.now(); store("night-shift-reload", auto); draw(); };
 window.nightShiftData = fresh => {

@@ -32,7 +32,9 @@ Characters earn jobs, hours, finished posts, five skills and a level from their 
 
 ## Updates
 
-An open board reloads itself after an update, once you have nothing open or half typed. Under **Settings**, **Refresh after updates** turns that off or sets how often it looks.
+An open board reloads itself after an update, and when no agent has reported for five minutes, once you have nothing open or half typed. It also checks as soon as you come back to it. Under **Settings**, **Refresh by itself** turns that off or sets how often it looks.
+
+Some browsers open a new tab when a pinned page reloads itself (Vivaldi with **Restrict Pinned Tab to Current Site**). The board then stops after the first copy. Turn that setting off for the board's tab.
 
 ## Themes
 
